@@ -1,0 +1,181 @@
+// Network layer for the master template.
+//   - Single apiRequest<T> wrapper injects Authorization header and
+//     normalises error shapes from any backend handler in the project.
+//   - Domain helpers (usersApi / rolesApi / permissionsApi) group the
+//     actual HTTP paths so mutation kinds live close together.
+
+import type {
+  AuthResponse,
+  ApiErrorBody,
+  Permission,
+  Role,
+  User,
+} from "./types"
+
+// Use empty string in dev (Vite proxy handles /api), full URL in production
+const API_URL = import.meta.env.VITE_API_URL ?? ""
+
+const TOKEN_KEY = "auth_token"
+const USER_KEY = "auth_user"
+
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (token: string) => localStorage.setItem(TOKEN_KEY, token),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+}
+
+export const userStore = {
+  get: (): User | null => {
+    const raw = localStorage.getItem(USER_KEY)
+    if (!raw) return null
+    try {
+      return JSON.parse(raw) as User
+    } catch {
+      return null
+    }
+  },
+  set: (user: User) => localStorage.setItem(USER_KEY, JSON.stringify(user)),
+  clear: () => localStorage.removeItem(USER_KEY),
+}
+
+export class ApiError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+    this.name = "ApiError"
+  }
+}
+
+async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string> | undefined),
+  }
+  const token = tokenStore.get()
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`
+  }
+
+  const res = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers,
+  })
+
+  const text = await res.text()
+  let data: T | ApiErrorBody | null = null
+  let jsonParsed = false
+  if (text) {
+    try {
+      data = JSON.parse(text) as T | ApiErrorBody
+      jsonParsed = true
+    } catch {
+      data = null
+    }
+  }
+
+  if (!res.ok) {
+    const errBody = data as ApiErrorBody | null
+    throw new ApiError(
+      errBody?.error || errBody?.message || text || `Request failed (${res.status})`,
+      res.status,
+    )
+  }
+
+  const contentType = res.headers.get("content-type") || ""
+  if (contentType.includes("text/html") || !jsonParsed) {
+    throw new ApiError("Invalid response from server (non-JSON)", res.status)
+  }
+
+  if (!data) {
+    throw new ApiError("Response body is empty", res.status)
+  }
+  return data as T
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+export const authApi = {
+  login: (email: string, password: string) =>
+    apiRequest<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  register: (name: string, email: string, password: string) =>
+    apiRequest<AuthResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ name, email, password }),
+    }),
+  me: () => apiRequest<User>("/api/auth/me"),
+}
+
+// ─── Users ────────────────────────────────────────────────────────────────────
+export interface ListUsersResponse {
+  users: User[]
+}
+
+export interface UpdateUserPayload {
+  name?: string
+  email?: string
+  password?: string
+  is_active?: boolean
+  role_ids?: number[]
+}
+
+export const usersApi = {
+  list: () => apiRequest<ListUsersResponse>("/api/users"),
+  get: (id: number) => apiRequest<User>(`/api/users/${id}`),
+  update: (id: number, payload: UpdateUserPayload) =>
+    apiRequest<User>(`/api/users/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) =>
+    apiRequest<{ deleted: number }>(`/api/users/${id}`, {
+      method: "DELETE",
+    }),
+}
+
+// ─── Roles ────────────────────────────────────────────────────────────────────
+export interface ListRolesResponse {
+  roles: Role[]
+}
+
+export interface CreateRolePayload {
+  name: string
+  description: string
+  permission_ids: number[]
+}
+
+export interface UpdateRolePayload {
+  name?: string
+  description?: string
+  // null leaves existing perms untouched; empty array strips all.
+  permission_ids?: number[] | null
+}
+
+export const rolesApi = {
+  list: () => apiRequest<ListRolesResponse>("/api/roles"),
+  create: (payload: CreateRolePayload) =>
+    apiRequest<Role>("/api/roles", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number, payload: UpdateRolePayload) =>
+    apiRequest<Role>(`/api/roles/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) =>
+    apiRequest<{ deleted: number }>(`/api/roles/${id}`, {
+      method: "DELETE",
+    }),
+}
+
+// ─── Permissions (catalog for role-builder) ───────────────────────────────────
+export interface ListPermissionsResponse {
+  permissions: Permission[]
+}
+
+export const permissionsApi = {
+  list: () => apiRequest<ListPermissionsResponse>("/api/permissions"),
+}

@@ -1,0 +1,133 @@
+package repository
+
+import (
+	"errors"
+
+	"gorm.io/gorm"
+
+	"backend/internal/models"
+)
+
+// UserRepository handles database operations for users.
+//
+// Most read paths preload Roles.Permissions so callers (services,
+// handlers, JWT claim builder) can populate the flattened permission
+// snapshot in a single query without N+1 fan-out.
+type UserRepository struct {
+	db *gorm.DB
+}
+
+// NewUserRepository creates a new UserRepository.
+func NewUserRepository(db *gorm.DB) *UserRepository {
+	return &UserRepository{db: db}
+}
+
+// Create inserts a brand new user. The Password field MUST already be
+// bcrypt-hashed by the caller (AuthService.Register handles hashing).
+func (r *UserRepository) Create(user *models.User) error {
+	return r.db.Create(user).Error
+}
+
+// CreateWithRoles inserts a user and attaches the provided roles in a
+// single transaction so a half-committed user+role pair cannot exist.
+// Empty roleIDs is allowed — the user simply has no role bindings yet.
+func (r *UserRepository) CreateWithRoles(user *models.User, roleIDs []uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(user).Error; err != nil {
+			return err
+		}
+		if len(roleIDs) == 0 {
+			return nil
+		}
+		var roles []models.Role
+		if err := tx.Where("id IN ?", roleIDs).Find(&roles).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(user).Association("Roles").Replace(roles); err != nil {
+			return err
+		}
+		user.Roles = roles
+		return nil
+	})
+}
+
+// FindByEmail looks up an active user by email, eager-loading roles.
+// Returns (nil, nil) when not found so service layer distinguishes
+// "missing" from "db error".
+func (r *UserRepository) FindByEmail(email string) (*models.User, error) {
+	var user models.User
+	err := r.db.Preload("Roles.Permissions").Where("email = ?", email).First(&user).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+// FindByID looks up a user by primary key with roles loaded.
+func (r *UserRepository) FindByID(id uint) (*models.User, error) {
+	var user models.User
+	err := r.db.Preload("Roles.Permissions").First(&user, id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+// FindAll returns all active (non-deleted) users with roles loaded.
+// Ordered by id ASC for deterministic pagination later.
+func (r *UserRepository) FindAll() ([]models.User, error) {
+	var users []models.User
+	err := r.db.Preload("Roles.Permissions").Order("id ASC").Find(&users).Error
+	return users, err
+}
+
+// UpdateWithRoles applies field changes AND replaces the role set
+// atomically. The caller passes nil/empty for password to keep the
+// existing hash; otherwise the supplied plaintext MUST be bcrypt-hashed
+// before reaching here.
+func (r *UserRepository) UpdateWithRoles(user *models.User, roleIDs []uint) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(user).Error; err != nil {
+			return err
+		}
+		var roles []models.Role
+		if len(roleIDs) > 0 {
+			if err := tx.Where("id IN ?", roleIDs).Find(&roles).Error; err != nil {
+				return err
+			}
+		} else {
+			roles = []models.Role{}
+		}
+		if err := tx.Model(user).Association("Roles").Replace(roles); err != nil {
+			return err
+		}
+		user.Roles = roles
+		return nil
+	})
+}
+
+// Delete soft-deletes the user by ID. The user_roles pivot rows are
+// pruned automatically by gorm.DeletedAt + association replace semantics
+// during Delete via the Registered foreign-key constraint, but to keep
+// behavior explicit we clear associations explicitly as well.
+func (r *UserRepository) Delete(id uint) error {
+	user, err := r.FindByID(id)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return nil
+	}
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(user).Association("Roles").Clear(); err != nil {
+			return err
+		}
+		return tx.Delete(user).Error
+	})
+}
