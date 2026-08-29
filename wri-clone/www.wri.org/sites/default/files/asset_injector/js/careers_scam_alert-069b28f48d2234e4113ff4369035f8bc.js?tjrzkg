@@ -1,0 +1,36 @@
+(function () {
+  var COOKIE_NAME = 'jobs_notice';
+  var COOKIE_DAYS = 30;
+
+  function getCookie(name) {
+    var match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+    return match ? decodeURIComponent(match[1]) : null;
+  }
+
+  function setCookie(name, value, days) {
+    var expires = new Date(Date.now() + days * 864e5).toUTCString();
+    document.cookie = name + '=' + encodeURIComponent(value) + '; expires=' + expires + '; path=/; SameSite=Lax';
+  }
+
+  if (getCookie(COOKIE_NAME)) return;
+
+  var banner = document.createElement('div');
+  banner.id = 'recruitment-scam-banner';
+  banner.innerHTML = 'Recruitment scam alert: WRI will never ask for payment or bank details.&nbsp;<a href="/recruitment-scam-alert">Learn more</a>';
+
+  var header = document.querySelector('header');
+  if (header && header.parentNode) {
+    header.parentNode.insertBefore(banner, header);
+  } else {
+    var main = document.querySelector('main') || document.body;
+    main.insertBefore(banner, main.firstChild);
+  }
+
+  // Push the header and fixed mobile menu down by the banner's height
+  var bannerHeight = banner.offsetHeight + 'px';
+  if (header) header.style.top = bannerHeight;
+  var mobileMenu = document.querySelector('.mobile-menu-target');
+  if (mobileMenu) mobileMenu.style.top = bannerHeight;
+
+  setCookie(COOKIE_NAME, '1', COOKIE_DAYS);
+})();

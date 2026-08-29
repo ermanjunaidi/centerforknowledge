@@ -7,6 +7,7 @@ import LoginPage from "@/pages/LoginPage"
 import RegisterPage from "@/pages/RegisterPage"
 import AdminDashboard from "@/pages/AdminDashboard"
 import AdminUsers from "@/pages/AdminUsers"
+import AdminContent from "@/pages/AdminContent"
 
 export default function App() {
   return (
@@ -29,6 +30,7 @@ export default function App() {
           >
             <Route index element={<AdminDashboard />} />
             <Route path="users" element={<AdminUsers />} />
+            <Route path="content" element={<AdminContent />} />
             <Route path="analytics" element={<AdminDashboard />} />
             <Route path="security" element={<AdminDashboard />} />
             <Route path="settings" element={<AdminDashboard />} />

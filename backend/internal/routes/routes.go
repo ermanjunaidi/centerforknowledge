@@ -10,16 +10,20 @@ import (
 // SetupRoutes registers all API routes.
 //
 // Permission layout:
-//   /api/auth/*         — public + auth-protected (PostLogin reads JWT)
-//   /api/auth/me        — JWT-only (any authenticated user)
-//   /api/users/*        — gated per-endpoint by `users:*` permissions
-//   /api/roles/*        — gated per-endpoint by `roles:*` permissions
-//   /api/permissions    — `roles:read` (admin UI catalog)
+//   /api/auth/*           — public + auth-protected (PostLogin reads JWT)
+//   /api/auth/me          — JWT-only (any authenticated user)
+//   /api/dashboard/*      — gated by `dashboard:read`
+//   /api/users/*          — gated per-endpoint by `users:*` permissions
+//   /api/roles/*          — gated per-endpoint by `roles:*` permissions
+//   /api/permissions      — `roles:read` (admin UI catalog)
+//   /api/content/*        — gated per-endpoint by `content:*` permissions
 func SetupRoutes(
 	app *fiber.App,
 	authHandler *handlers.AuthHandler,
 	userHandler *handlers.UserHandler,
 	roleHandler *handlers.RoleHandler,
+	contentHandler *handlers.ContentHandler,
+	dashboardHandler *handlers.DashboardHandler,
 	jwtSecret string,
 ) {
 	api := app.Group("/api")
@@ -34,6 +38,10 @@ func SetupRoutes(
 	// Protected auth endpoints (me). JWT required.
 	authProtected := auth.Group("", middleware.RequireAuth(resolver))
 	authProtected.Get("/me", authHandler.Me)
+
+	// ─── Dashboard (admin-only, dashboard:read) ──────────────────────
+	dash := api.Group("/dashboard", middleware.RequireAuth(resolver))
+	dash.Get("/summary", middleware.RequirePermission("dashboard:read"), dashboardHandler.Summary)
 
 	// ─── Users (admin-only via permission keys) ───────────────────────
 	users := api.Group("/users", middleware.RequireAuth(resolver))
@@ -51,4 +59,31 @@ func SetupRoutes(
 
 	perms := api.Group("/permissions", middleware.RequireAuth(resolver))
 	perms.Get("/", middleware.RequirePermission("roles:read"), roleHandler.ListPermissions)
+
+	// ─── Content catalog (admin CRUD) ────────────────────────────────
+	content := api.Group("/content", middleware.RequireAuth(resolver))
+
+	topics := content.Group("/topics")
+	topics.Get("/", middleware.RequirePermission("content:read"), contentHandler.ListTopics)
+	topics.Post("/", middleware.RequirePermission("content:write"), contentHandler.CreateTopic)
+	topics.Put("/:id", middleware.RequirePermission("content:write"), contentHandler.UpdateTopic)
+	topics.Delete("/:id", middleware.RequirePermission("content:delete"), contentHandler.DeleteTopic)
+
+	initiatives := content.Group("/initiatives")
+	initiatives.Get("/", middleware.RequirePermission("content:read"), contentHandler.ListInitiatives)
+	initiatives.Post("/", middleware.RequirePermission("content:write"), contentHandler.CreateInitiative)
+	initiatives.Put("/:id", middleware.RequirePermission("content:write"), contentHandler.UpdateInitiative)
+	initiatives.Delete("/:id", middleware.RequirePermission("content:delete"), contentHandler.DeleteInitiative)
+
+	resources := content.Group("/resources")
+	resources.Get("/", middleware.RequirePermission("content:read"), contentHandler.ListResources)
+	resources.Post("/", middleware.RequirePermission("content:write"), contentHandler.CreateResource)
+	resources.Put("/:id", middleware.RequirePermission("content:write"), contentHandler.UpdateResource)
+	resources.Delete("/:id", middleware.RequirePermission("content:delete"), contentHandler.DeleteResource)
+
+	regions := content.Group("/regions")
+	regions.Get("/", middleware.RequirePermission("content:read"), contentHandler.ListRegions)
+	regions.Post("/", middleware.RequirePermission("content:write"), contentHandler.CreateRegion)
+	regions.Put("/:id", middleware.RequirePermission("content:write"), contentHandler.UpdateRegion)
+	regions.Delete("/:id", middleware.RequirePermission("content:delete"), contentHandler.DeleteRegion)
 }

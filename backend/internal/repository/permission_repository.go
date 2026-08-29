@@ -26,6 +26,13 @@ func (r *PermissionRepository) FindAll() ([]models.Permission, error) {
 	return perms, err
 }
 
+// CountAll returns the total number of permissions in the catalog.
+func (r *PermissionRepository) CountAll() (int64, error) {
+	var count int64
+	err := r.db.Model(&models.Permission{}).Count(&count).Error
+	return count, err
+}
+
 // FindByKey looks up a permission by its unique key. Returns (nil, nil)
 // when the row is missing so callers can decide whether to seed or fail.
 func (r *PermissionRepository) FindByKey(key string) (*models.Permission, error) {

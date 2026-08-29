@@ -25,6 +25,13 @@ func (r *RoleRepository) FindAll() ([]models.Role, error) {
 	return roles, err
 }
 
+// CountAll returns the number of non-deleted roles.
+func (r *RoleRepository) CountAll() (int64, error) {
+	var count int64
+	err := r.db.Model(&models.Role{}).Count(&count).Error
+	return count, err
+}
+
 // FindByID looks up a role by primary key, preloading permissions.
 func (r *RoleRepository) FindByID(id uint) (*models.Role, error) {
 	var role models.Role

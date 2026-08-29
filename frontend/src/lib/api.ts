@@ -7,8 +7,13 @@
 import type {
   AuthResponse,
   ApiErrorBody,
+  DashboardSummary,
+  Initiative,
   Permission,
+  Region,
+  Resource,
   Role,
+  Topic,
   User,
 } from "./types"
 
@@ -167,6 +172,101 @@ export const rolesApi = {
     }),
   remove: (id: number) =>
     apiRequest<{ deleted: number }>(`/api/roles/${id}`, {
+      method: "DELETE",
+    }),
+}
+
+// ─── Dashboard ─────────────────────────────────────────────────────────────────
+export interface DashboardSummaryResponse {
+  summary: DashboardSummary
+}
+
+export const dashboardApi = {
+  summary: () => apiRequest<DashboardSummaryResponse>("/api/dashboard/summary"),
+}
+
+// ─── Content catalog ──────────────────────────────────────────────────────────
+export interface ListTopicsResponse {
+  topics: Topic[]
+}
+export interface ListInitiativesResponse {
+  initiatives: Initiative[]
+}
+export interface ListResourcesResponse {
+  resources: Resource[]
+}
+export interface ListRegionsResponse {
+  regions: Region[]
+}
+
+export const topicsApi = {
+  list: () => apiRequest<ListTopicsResponse>("/api/content/topics"),
+  create: (payload: Partial<Topic>) =>
+    apiRequest<Topic>("/api/content/topics", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number, payload: Partial<Topic>) =>
+    apiRequest<Topic>(`/api/content/topics/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) =>
+    apiRequest<{ deleted: number }>(`/api/content/topics/${id}`, {
+      method: "DELETE",
+    }),
+}
+
+export const initiativesApi = {
+  list: () => apiRequest<ListInitiativesResponse>("/api/content/initiatives"),
+  create: (payload: Partial<Initiative>) =>
+    apiRequest<Initiative>("/api/content/initiatives", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number, payload: Partial<Initiative>) =>
+    apiRequest<Initiative>(`/api/content/initiatives/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) =>
+    apiRequest<{ deleted: number }>(`/api/content/initiatives/${id}`, {
+      method: "DELETE",
+    }),
+}
+
+export const resourcesApi = {
+  list: () => apiRequest<ListResourcesResponse>("/api/content/resources"),
+  create: (payload: Partial<Resource>) =>
+    apiRequest<Resource>("/api/content/resources", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number, payload: Partial<Resource>) =>
+    apiRequest<Resource>(`/api/content/resources/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) =>
+    apiRequest<{ deleted: number }>(`/api/content/resources/${id}`, {
+      method: "DELETE",
+    }),
+}
+
+export const regionsApi = {
+  list: () => apiRequest<ListRegionsResponse>("/api/content/regions"),
+  create: (payload: Partial<Region>) =>
+    apiRequest<Region>("/api/content/regions", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  update: (id: number, payload: Partial<Region>) =>
+    apiRequest<Region>(`/api/content/regions/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  remove: (id: number) =>
+    apiRequest<{ deleted: number }>(`/api/content/regions/${id}`, {
       method: "DELETE",
     }),
 }

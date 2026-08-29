@@ -11,6 +11,7 @@ import {
   ChevronRight,
   BarChart3,
   Shield,
+  BookOpen,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
@@ -27,6 +28,7 @@ const navItems: NavItem[] = [
   // Access-control surface: visible to anyone with at least user listing
   // rights (admins + delegated managers alike).
   { icon: Users, label: "Users & Roles", href: "/admin/users", permission: "users:read" },
+  { icon: BookOpen, label: "Content", href: "/admin/content", permission: "content:read" },
   { icon: BarChart3, label: "Analytics", href: "/admin/analytics", permission: "analytics:read" },
   { icon: Shield, label: "Security", href: "/admin/security" },
   { icon: Settings, label: "Settings", href: "/admin/settings", permission: "settings:read" },

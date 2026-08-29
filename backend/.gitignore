@@ -8,7 +8,9 @@
 tmp/
 main
 *.exe
-server
+# Anchored to the compiled binary only — a bare `server` would also ignore the
+# cmd/server/ source directory (the app entrypoint) and hide it from git.
+/server
 
 # ─── IDE ───────────────────────────────────────────────────────────────────────
 .idea/

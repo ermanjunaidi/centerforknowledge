@@ -87,6 +87,28 @@ func (r *UserRepository) FindAll() ([]models.User, error) {
 	return users, err
 }
 
+// CountAll returns the number of non-deleted users.
+func (r *UserRepository) CountAll() (int64, error) {
+	var count int64
+	err := r.db.Model(&models.User{}).Count(&count).Error
+	return count, err
+}
+
+// CountActive returns the number of non-deleted, active users.
+func (r *UserRepository) CountActive() (int64, error) {
+	var count int64
+	err := r.db.Model(&models.User{}).Where("is_active = ?", true).Count(&count).Error
+	return count, err
+}
+
+// RecentUsers returns the newest `limit` users with their role names
+// loaded (used for the dashboard activity feed).
+func (r *UserRepository) RecentUsers(limit int) ([]models.User, error) {
+	var users []models.User
+	err := r.db.Preload("Roles").Order("id DESC").Limit(limit).Find(&users).Error
+	return users, err
+}
+
 // UpdateWithRoles applies field changes AND replaces the role set
 // atomically. The caller passes nil/empty for password to keep the
 // existing hash; otherwise the supplied plaintext MUST be bcrypt-hashed

@@ -1,152 +1,282 @@
+import { useCallback, useEffect, useState } from "react"
+import {
+  Users,
+  ShieldCheck,
+  FileText,
+  Layers,
+  Loader2,
+  RefreshCw,
+} from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Users, Activity, TrendingUp, DollarSign } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { ApiError, dashboardApi } from "@/lib/api"
+import type { DashboardSummary } from "@/lib/types"
+import { useAuth } from "@/context/AuthContext"
 
-const stats = [
-  {
-    title: "Total Users",
-    value: "8,249",
-    change: "+12.5%",
-    trend: "up",
-    icon: Users,
-  },
-  {
-    title: "Active Sessions",
-    value: "1,423",
-    change: "+8.2%",
-    trend: "up",
-    icon: Activity,
-  },
-  {
-    title: "Revenue",
-    value: "$48,290",
-    change: "+23.1%",
-    trend: "up",
-    icon: DollarSign,
-  },
-  {
-    title: "Growth Rate",
-    value: "14.7%",
-    change: "+2.4%",
-    trend: "up",
-    icon: TrendingUp,
-  },
-]
-
-const recentActivity = [
-  { user: "John Doe", action: "created a new project", time: "2 minutes ago" },
-  { user: "Jane Smith", action: "updated profile settings", time: "15 minutes ago" },
-  { user: "Bob Johnson", action: "upgraded to Pro plan", time: "1 hour ago" },
-  { user: "Alice Brown", action: "deleted an old file", time: "3 hours ago" },
-  { user: "Charlie Wilson", action: "joined the platform", time: "6 hours ago" },
-]
+function fmtRelative(input: string): string {
+  try {
+    const d = new Date(input)
+    if (Number.isNaN(d.valueOf())) return input
+    const diff = Date.now() - d.valueOf()
+    const mins = Math.floor(diff / 60_000)
+    if (mins < 1) return "just now"
+    if (mins < 60) return `${mins}m ago`
+    const hours = Math.floor(mins / 60)
+    if (hours < 24) return `${hours}h ago`
+    const days = Math.floor(hours / 24)
+    return `${days}d ago`
+  } catch {
+    return input
+  }
+}
 
 export default function AdminDashboard() {
+  const { hasPermission } = useAuth()
+  const canView = hasPermission("dashboard:read")
+
+  const [summary, setSummary] = useState<DashboardSummary | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(canView)
+
+  const refresh = useCallback(async () => {
+    if (!canView) {
+      setSummary(null)
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const resp = await dashboardApi.summary()
+      setSummary(resp.summary)
+    } catch (e) {
+      setError(
+        e instanceof ApiError
+          ? `${e.message} (HTTP ${e.status})`
+          : "Failed to load dashboard data",
+      )
+    } finally {
+      setLoading(false)
+    }
+  }, [canView])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const resourceTypes = summary?.resources?.by_type ?? {}
+  const totalContent =
+    (summary?.topics?.total ?? 0) +
+    (summary?.initiatives?.total ?? 0) +
+    (summary?.regions?.total ?? 0)
+
+  const statCards = [
+    {
+      title: "Total Users",
+      value: summary ? String(summary.users.total) : "—",
+      sub: summary
+        ? `${summary.users.active} active · ${summary.users.inactive} inactive`
+        : null,
+      icon: Users,
+    },
+    {
+      title: "Roles & Permissions",
+      value: summary ? String(summary.roles.total) : "—",
+      sub: summary ? `${summary.permissions.total} permission keys` : null,
+      icon: ShieldCheck,
+    },
+    {
+      title: "Resources",
+      value: summary ? String(summary.resources.total) : "—",
+      sub: summary ? `${summary.resources.featured} featured` : null,
+      icon: FileText,
+    },
+    {
+      title: "Content Items",
+      value: summary ? String(totalContent) : "—",
+      sub: summary
+        ? `${summary.topics.total} topics · ${summary.initiatives.total} initiatives · ${summary.regions.total} regions`
+        : null,
+      icon: Layers,
+    },
+  ]
+
+  if (!canView) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            You don&apos;t have permission to view the dashboard summary.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Welcome back! Here&apos;s an overview of your platform.
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            Live overview of every record in the platform.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void refresh()}
+          disabled={loading}
+        >
+          <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
+      </div>
+
+      {error && (
+        <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </div>
+      )}
+
+      {loading && !summary && (
+        <div className="flex items-center justify-center py-16 text-muted-foreground">
+          <Loader2 className="h-6 w-6 animate-spin" />
+        </div>
+      )}
+
+      {!loading && !summary && !error && (
+        <p className="text-sm text-muted-foreground py-8 text-center">
+          No dashboard data yet.
         </p>
-      </div>
+      )}
 
-      {/* Stats Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map((stat) => (
-          <Card key={stat.title}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium">
-                {stat.title}
-              </CardTitle>
-              <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                <stat.icon className="h-4 w-4 text-primary" />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stat.value}</div>
-              <p className="text-xs text-emerald-600 dark:text-emerald-400 mt-1">
-                {stat.change} from last month
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {summary && (
+        <>
+          {/* Stats Grid */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {statCards.map((stat) => (
+              <Card key={stat.title}>
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <CardTitle className="text-sm font-medium">
+                    {stat.title}
+                  </CardTitle>
+                  <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <stat.icon className="h-4 w-4 text-primary" />
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-2xl font-bold">{stat.value}</div>
+                  {stat.sub && (
+                    <p className="text-xs text-muted-foreground mt-1">{stat.sub}</p>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Recent Activity */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Recent Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {recentActivity.map((item, i) => (
-                <div
-                  key={i}
-                  className="flex items-start gap-3 text-sm"
-                >
-                  <div className="h-2 w-2 mt-1.5 rounded-full bg-primary shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p>
-                      <span className="font-medium">{item.user}</span>{" "}
-                      <span className="text-muted-foreground">
-                        {item.action}
-                      </span>
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {item.time}
-                    </p>
+          <div className="grid gap-6 lg:grid-cols-3">
+            {/* Recent Activity */}
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle className="text-base">Recent Activity</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {summary.recent_activity.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No activity recorded yet.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    {summary.recent_activity.map((item, i) => (
+                      <div key={i} className="flex items-start gap-3 text-sm">
+                        <div
+                          className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+                            item.kind === "user"
+                              ? "bg-primary"
+                              : "bg-amber-500"
+                          }`}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <p className="truncate">
+                            <span className="font-medium">{item.title}</span>{" "}
+                            <span className="text-muted-foreground">
+                              {item.subtitle}
+                            </span>
+                          </p>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            {fmtRelative(item.created_at)}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Content breakdown */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Content Breakdown</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  {[
+                    { label: "Topics", value: summary.topics.total },
+                    { label: "Initiatives", value: summary.initiatives.total },
+                    { label: "Resources", value: summary.resources.total },
+                    { label: "Regions", value: summary.regions.total },
+                  ].map((row) => (
+                    <div
+                      key={row.label}
+                      className="flex items-center justify-between text-sm"
+                    >
+                      <span className="text-muted-foreground">{row.label}</span>
+                      <span className="font-semibold">{row.value}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="border-t pt-3">
+                  <p className="text-xs font-medium text-muted-foreground mb-2">
+                    Resources by type
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["insights", "research", "technical_perspectives"] as const).map(
+                      (t) => (
+                        <Badge key={t} variant="secondary">
+                          {t}: {resourceTypes[t] ?? 0}
+                        </Badge>
+                      ),
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Quick Actions */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Quick Actions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-3">
-              {[
-                { label: "Invite New Users", desc: "Send invitations via email" },
-                { label: "Generate Report", desc: "Export platform analytics" },
-                { label: "Update Settings", desc: "Configure system preferences" },
-                { label: "View Logs", desc: "Check system activity logs" },
-              ].map((action) => (
-                <button
-                  key={action.label}
-                  className="flex items-center justify-between rounded-lg border p-3 text-left transition-colors hover:bg-muted"
-                >
-                  <div>
-                    <p className="text-sm font-medium">{action.label}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {action.desc}
-                    </p>
-                  </div>
-                  <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                    <svg
-                      className="h-4 w-4 text-muted-foreground"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 5l7 7-7 7"
-                      />
-                    </svg>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+                <div className="border-t pt-3">
+                  <p className="text-xs font-medium text-muted-foreground mb-2">
+                    Latest users
+                  </p>
+                  {summary.recent_users.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">None yet.</p>
+                  ) : (
+                    <ul className="space-y-1.5 text-sm">
+                      {summary.recent_users.map((u) => (
+                        <li key={u.id} className="flex justify-between gap-2">
+                          <span className="truncate">{u.name}</span>
+                          <span className="text-muted-foreground text-xs shrink-0">
+                            {fmtRelative(u.created_at)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
     </div>
   )
 }
