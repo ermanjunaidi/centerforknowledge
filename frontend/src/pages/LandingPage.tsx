@@ -260,7 +260,7 @@ export default function LandingPage() {
                   <img
                     src={item.image}
                     alt={item.alt}
-                    className="aspect-[16/9] w-full object-cover"
+                    className="h-44 w-full object-cover sm:h-48"
                   />
                 </div>
                 <div className="flex flex-1 flex-col p-5">
@@ -270,20 +270,6 @@ export default function LandingPage() {
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4a4a4a]">
                     {item.description}
                   </p>
-                  <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <span className="cursor-default rounded-sm bg-[#7c6d2a] px-4 py-2 text-sm font-bold text-white">
-                      Launch Platform
-                    </span>
-                    <span className="cursor-default rounded-sm border border-[#7c6d2a] px-4 py-2 text-sm font-bold text-[#7c6d2a]">
-                      Visit Project
-                    </span>
-                    <span className="ml-auto text-xs text-[#8f8e6d]">
-                      Part of{" "}
-                      <span className="font-semibold text-[#7c6d2a]">
-                        {item.partOf}
-                      </span>
-                    </span>
-                  </div>
                 </div>
               </div>
             ))}
