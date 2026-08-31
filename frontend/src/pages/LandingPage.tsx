@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowRight, Menu, Search, X } from "lucide-react"
+import { Menu, Search, X } from "lucide-react"
 import logocki from "@/assets/logocki.jpeg"
 import {
   ckiSite,
@@ -7,7 +7,6 @@ import {
   ckiSecondaryNav,
   ckiDonate,
   ckiQuickLinks,
-  ckiHeroInsights,
   ckiWhatWeDo,
   ckiTopics,
   ckiOtherTopics,
@@ -60,7 +59,7 @@ function Logo({ white = false }: { white?: boolean }) {
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="flex items-center gap-3 text-sm font-bold uppercase tracking-[0.18em] text-[#7c6d2a]">
+    <h2 className="flex items-center gap-3 text-xl font-bold uppercase tracking-[0.14em] text-[#7c6d2a]">
       <span className="h-px w-8 bg-[#bdbd45]" />
       {children}
     </h2>
@@ -187,27 +186,13 @@ export default function LandingPage() {
             <span className="text-[#7c6d2a]">{ckiSite.heroTitleLink}</span>
             {ckiSite.heroTitleEnd}
           </h1>
-          <div className="mt-8 flex cursor-default flex-col gap-3 border-t border-[#d9d4c2] pt-6">
-            {ckiHeroInsights.map((item, i) => (
-              <div
-                key={item.url}
-                className="flex items-center gap-3 text-[15px] font-semibold text-[#4a4a4a]"
-              >
-                <span className="text-xs font-bold text-[#bdbd45]">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <span className="flex-1">Insights</span>
-                <ArrowRight className="h-4 w-4 text-[#bdbd45]" />
-              </div>
-            ))}
-          </div>
         </div>
       </section>
 
       {/* ── What We Do + Topics ────────────────────────────────── */}
       <section id="topics" className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
         <SectionLabel>Apa Yang Kita Lakukan</SectionLabel>
-        <p className="mt-4 max-w-3xl text-[15px] leading-relaxed text-[#4a4a4a]">
+        <p className="mt-5 max-w-4xl text-lg leading-relaxed text-[#4a4a4a] sm:text-xl">
           {ckiWhatWeDo}
         </p>
         <div className="mt-8 grid cursor-default grid-cols-1 gap-4 sm:grid-cols-3">
@@ -247,7 +232,7 @@ export default function LandingPage() {
       <section id="initiatives" className="bg-[#f4f0e4]">
         <div className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
           <SectionLabel>Program &amp; Inisiatif</SectionLabel>
-          <p className="mt-4 max-w-3xl text-[15px] font-medium leading-relaxed text-[#4a4a4a]">
+          <p className="mt-5 max-w-4xl text-lg font-medium leading-relaxed text-[#4a4a4a] sm:text-xl">
             {ckiProjectsIntro}
           </p>
           <div className="mt-8 grid cursor-default gap-6 sm:grid-cols-2">

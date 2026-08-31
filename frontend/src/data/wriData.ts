@@ -196,29 +196,29 @@ export const ckiRegions: NavLink[] = [
 
 export const ckiResources: ResourceItem[] = [
   {
-    tag: "Energy",
-    tagUrl: "/energy",
-    title: "US State Legislation on Advanced Transmission Technologies",
+    tag: "Buku",
+    tagUrl: "/Buku",
+    title: "Budidaya Lembah Madu Mangrove - Solusi Ekonomi Biru Research ",
     href: "/research/us-state-legislation-advanced-transmission-technologies",
     type: "Research",
-    date: "August 28, 2026",
+    date: "30 Agustus 2026",
   },
   {
     tag: "Climate",
     tagUrl: "/climate",
     title:
-      "How Might a ‘Super El Niño’ Affect Food, Forests and Water?",
+      "Citizen Assembly: Transformasi Forum Multipihak di Brebes dan Gresik",
     href: "/insights/super-el-nino-impacts-explained",
     type: "Insights",
-    date: "August 28, 2026",
+    date: "15 Agustus 2026",
   },
   {
-    tag: "Ocean",
-    tagUrl: "/ocean",
-    title: "As Temperatures Climb, the Ocean Takes the Brunt",
+    tag: "Health",
+    tagUrl: "/health",
+    title: "Peta Demam Berdarah: Pendekatan Studi Kasus",
     href: "/insights/ocean-warming-climate-change-impacts",
-    type: "Insights",
-    date: "August 27, 2026",
+    type: "Research",
+    date: "20 Agustus 2026",
   },
 ]
 

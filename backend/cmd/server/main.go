@@ -18,6 +18,7 @@ import (
 	"backend/internal/repository"
 	"backend/internal/routes"
 	"backend/internal/service"
+
 	"gorm.io/gorm"
 )
 
@@ -344,7 +345,7 @@ func bootstrapContent(db *gorm.DB) error {
 		{Title: "As Temperatures Climb, the Ocean Takes the Brunt", Slug: "ocean-warming-climate-change-impacts", ResourceType: "insights", Featured: true},
 		{Title: "What the Paris Agreement Was Built to Do — and Why It Still Matters", Slug: "paris-agreement-next-decade", ResourceType: "insights", Featured: true},
 		{Title: "When School's Out, Electric School Buses Can Help Keep the Power On", Slug: "electric-school-buses-vehicle-to-grid-technology", ResourceType: "insights", Featured: true},
-		{Title: "US State Legislation on Advanced Transmission Technologies", Slug: "us-state-legislation-advanced-transmission-techn", ResourceType: "research"},
+		{Title: "Budidaya Lembah Madu Mangrove - Solusi Ekonomi Biru Research, 30 Agustus 2026", Slug: "us-state-legislation-advanced-transmission-techn", ResourceType: "research"},
 		{Title: "Supporting Just Transitions in Climate-Vulnerable Developing Countries in the UNFCCC", Slug: "supporting-just-transitions-climate-vulnerable-developing-co", ResourceType: "research"},
 		{Title: "A New Energy Governance Structure Is Coming to Western U.S. Markets — Here's What to Know", Slug: "regional-organization-for-western-energy-expl", ResourceType: "technical_perspectives"},
 	}
