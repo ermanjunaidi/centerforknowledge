@@ -83,7 +83,7 @@ function Logo({ white = false, siteName }: { white?: boolean; siteName: string }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="flex items-center gap-3 text-xl font-bold uppercase tracking-[0.14em] text-[#7c6d2a]">
+    <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-bold uppercase tracking-[0.14em] text-[#7c6d2a] sm:text-xl">
       <span className="h-px w-8 bg-[#bdbd45]" />
       {children}
     </h2>
@@ -175,6 +175,28 @@ export default function LandingPage() {
 
   return (
     <div className="flex min-h-svh flex-col bg-white font-sans text-[#1a1a1a] antialiased">
+      {/* ── Utility bar (nav.quick) — dark olive strip across the top,
+          exactly like the mockup's thin header band. Hidden on phones
+          where those links live in the hamburger menu. */}
+      <div className="hidden bg-[#303e2c] text-white md:block">
+        <div className="mx-auto flex h-9 max-w-[1390px] items-center justify-end gap-5 px-4 sm:px-6 lg:px-8">
+          {(settings["nav.quick"] ?? []).map((item) =>
+            item.button ? (
+              <span
+                key={item.label}
+                className="cursor-default rounded-sm bg-[#bdbd45] px-3 py-0.5 text-xs font-bold text-[#1a1a1a]"
+              >
+                {item.label}
+              </span>
+            ) : (
+              <span key={item.label} className="cursor-default text-xs font-semibold text-white/85">
+                {item.label}
+              </span>
+            ),
+          )}
+        </div>
+      </div>
+
       {/* ── Header ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 border-b border-[#e5e0d2] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-[76px] max-w-[1390px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
@@ -237,9 +259,10 @@ export default function LandingPage() {
             </span>
             <button
               type="button"
-              className="cursor-pointer xl:hidden"
+              className="-mr-2 cursor-pointer rounded-sm p-2 transition-colors hover:bg-[#f4f0e4] xl:hidden"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label="Toggle menu"
+              aria-expanded={mobileOpen}
             >
               {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
@@ -329,8 +352,8 @@ export default function LandingPage() {
         )}
       </header>
 
-      {/* ── Hero ───────────────────────────────────────────────── */}
-      <section className="bg-[#f4f0e4]">
+      {/* ── Hero — putih sesuai mockup (bukan pita krem) ────────── */}
+      <section className="bg-white">
         <div className="mx-auto max-w-[1390px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#7c6d2a]">
             {site.heroIntro}

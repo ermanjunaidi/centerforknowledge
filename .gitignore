@@ -4,6 +4,9 @@ dist/
 .vite/
 *.local
 
+# Uploaded images (served by GET /api/media/* — runtime data, not source)
+backend/uploads/
+
 # Environment files (contain secrets — never commit)
 .env
 .env.production

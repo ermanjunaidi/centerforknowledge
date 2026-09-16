@@ -1,14 +1,15 @@
 -- 003_media_images.sql
--- Moves image assets from the frontend static folder (public/wri/*) into a
--- Postgres blob table and rewrites all stored references.
+-- Rewrites stored image references from the old frontend static folder
+-- (public/wri/*) to the /api/media/ URL space.
 --
--- The `media` table itself is created by GORM AutoMigrate on server start
--- (schema pinned below for parity on manually-migrated databases); the
--- seed bytes are imported idempotently by bootstrapMedia from files
--- embedded in the backend binary (go:embed), so this migration only rewrites
--- path references in existing rows.
+-- HISTORY NOTE: this migration briefly also created a `media` blob table
+-- (bytea storage seeded from go:embed assets). Image storage has since
+-- moved to plain files under the backend uploads folder (MEDIA_DIR,
+-- git-ignored) — see 004_media_to_disk.sql, which drops the old table.
+-- The CREATE TABLE below is kept so databases that never ran 004-style
+-- cleanup still converge; fresh chains 001→004 end in the same state.
 --
--- Apply (existing database):
+-- Apply:
 --   docker compose exec -T db psql -U $POSTGRES_USER -d $POSTGRES_DB < backend/migrations/003_media_images.sql
 
 -- ─── Table (GORM-parity; skipped automatically when AutoMigrate created it) ──

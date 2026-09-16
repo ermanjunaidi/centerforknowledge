@@ -171,10 +171,9 @@ export interface SiteBundle {
   regions: Region[]
 }
 
-// ─── Media (uploaded images stored as blobs in the database) ────────────────
+// ─── Media (uploaded images stored under backend/uploads, git-ignored) ──────
 
 export interface MediaUploadResponse {
-  id: number
   filename: string
   url: string
   content_type: string

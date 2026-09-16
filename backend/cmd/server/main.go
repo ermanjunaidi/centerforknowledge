@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -18,7 +18,6 @@ import (
 
 	"backend/config"
 	"backend/internal/handlers"
-	"backend/internal/mediaassets"
 	"backend/internal/models"
 	"backend/internal/repository"
 	"backend/internal/routes"
@@ -98,7 +97,6 @@ func main() {
 		&models.Resource{},
 		&models.Region{},
 		&models.SiteSetting{},
-		&models.Media{},
 	); err != nil {
 		log.Fatalf("Failed to migrate database: %v", err)
 	}
@@ -109,7 +107,6 @@ func main() {
 	permissionRepo := repository.NewPermissionRepository(db)
 	contentRepo := repository.NewContentRepository(db)
 	settingRepo := repository.NewSettingRepository(db)
-	mediaRepo := repository.NewMediaRepository(db)
 
 	if err := bootstrapRBAC(permissionRepo, roleRepo); err != nil {
 		log.Fatalf("Failed to bootstrap RBAC: %v", err)
@@ -124,10 +121,6 @@ func main() {
 
 	if err := bootstrapSettings(db); err != nil {
 		log.Printf("[warn] Failed to bootstrap site settings seed (continuing): %v", err)
-	}
-
-	if err := bootstrapMedia(db, mediaRepo); err != nil {
-		log.Printf("[warn] Failed to bootstrap media seed (continuing): %v", err)
 	}
 
 	// Seed default users di SEMUA environment (bukan hanya development).
@@ -151,7 +144,16 @@ func main() {
 	contentHandler := handlers.NewContentHandler(contentService)
 	dashboardHandler := handlers.NewDashboardHandler(userRepo, roleRepo, permissionRepo, contentRepo)
 	siteHandler := handlers.NewSiteHandler(settingRepo, contentRepo)
-	mediaHandler := handlers.NewMediaHandler(mediaRepo)
+	// Uploaded images live on disk under MEDIA_DIR (default uploads/media —
+	// git-ignored), bind-mounted with the backend folder so they survive
+	// container rebuilds.
+	if err := os.MkdirAll(env.MediaDir, 0o755); err != nil {
+		log.Fatalf("Failed to create media dir %s: %v", env.MediaDir, err)
+	}
+	if abs, err := filepath.Abs(env.MediaDir); err == nil {
+		log.Printf("[media] Uploads directory: %s", abs)
+	}
+	mediaHandler := handlers.NewMediaHandler(env.MediaDir)
 
 	// ─── Fiber App ─────────────────────────────────────────────────────────────
 	app := fiber.New(fiber.Config{
@@ -570,56 +572,6 @@ func bootstrapSettings(db *gorm.DB) error {
 		if err := db.Create(&models.SiteSetting{Key: key, Value: string(raw)}).Error; err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// bootstrapMedia seeds the media blob table from the go:embed asset set
-// (the images that used to live in frontend/public/wri). Mirrors the
-// idempotent pattern of bootstrapContent: only filenames missing from the
-// table are inserted, so re-starts never clobber uploads or edits.
-func bootstrapMedia(db *gorm.DB, mediaRepo *repository.MediaRepository) error {
-	seedExts := map[string]string{
-		".jpg":  "image/jpeg",
-		".png":  "image/png",
-		".gif":  "image/gif",
-		".webp": "image/webp",
-		".svg":  "image/svg+xml",
-	}
-	entries, err := fs.ReadDir(mediaassets.Files, "files")
-	if err != nil {
-		return err
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		name := entry.Name()
-		mime, ok := seedExts[strings.ToLower(name[strings.LastIndex(name, "."):])]
-		if !ok {
-			continue
-		}
-		exists, err := mediaRepo.Exists(name)
-		if err != nil {
-			return err
-		}
-		if exists {
-			continue
-		}
-		data, err := mediaassets.Files.ReadFile("files/" + name)
-		if err != nil {
-			return err
-		}
-		media := &models.Media{
-			Filename:    name,
-			ContentType: mime,
-			Size:        int64(len(data)),
-			Data:        data,
-		}
-		if err := mediaRepo.Create(media); err != nil {
-			return err
-		}
-		log.Printf("[seed] media asset imported into database: %s (%d bytes)", name, len(data))
 	}
 	return nil
 }

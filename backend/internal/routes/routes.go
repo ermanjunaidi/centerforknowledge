@@ -19,7 +19,7 @@ import (
 //	/api/permissions      — `roles:read` (admin UI catalog)
 //	/api/content/*        — gated per-endpoint by `content:*` permissions
 //	/api/site             — public landing-page bundle (no auth)
-//	/api/media/:filename  — public image bytes (blob store); write/delete
+//	/api/media/:filename  — public image files from uploads dir; write/delete
 //	                        reuse `content:*` permissions
 func SetupRoutes(
 	app *fiber.App,
@@ -53,7 +53,7 @@ func SetupRoutes(
 	authProtected.Get("/me", authHandler.Me)
 	authProtected.Post("/change-password", authHandler.ChangePassword)
 
-	// ─── Media (image blob store) ────────────────────────────────────
+	// ─── Media (uploaded images on disk under MEDIA_DIR) ───────────────
 	// GET is public: landing-page <img> tags cannot send an Authorization
 	// header. Upload/delete ride the same content:* permissions as the
 	// catalog forms that reference the images.
@@ -61,7 +61,7 @@ func SetupRoutes(
 	media.Get("/:filename", mediaHandler.Serve)
 	mediaWrite := media.Group("", middleware.RequireAuth(resolver))
 	mediaWrite.Post("/", middleware.RequirePermission("content:write"), mediaHandler.Upload)
-	mediaWrite.Delete("/:id", middleware.RequirePermission("content:delete"), mediaHandler.Delete)
+	mediaWrite.Delete("/:filename", middleware.RequirePermission("content:delete"), mediaHandler.Delete)
 
 	// ─── Dashboard (admin-only, dashboard:read) ──────────────────────
 	dash := api.Group("/dashboard", middleware.RequireAuth(resolver))

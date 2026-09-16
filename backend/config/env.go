@@ -27,6 +27,11 @@ type Env struct {
 	// origins allowed (production hardening); in development main.go falls
 	// back to "*" wildcard.
 	AllowedOrigins []string
+	// MediaDir is where uploaded images live on disk (git-ignored).
+	// Relative paths resolve against the backend's working directory
+	// (/app inside the container = ./backend on the host — the compose
+	// bind-mount keeps the folder persistent across restarts/rebuilds).
+	MediaDir string
 }
 
 // NewEnv loads .env file(s) and returns a parsed Env struct.
@@ -77,6 +82,7 @@ func NewEnv() *Env {
 		AppEnv:         appEnv,
 		JWTSecret:      getEnv("JWT_SECRET", "supersecret"),
 		AllowedOrigins: parseCSV(getEnv("ALLOWED_ORIGINS", "")),
+		MediaDir:       getEnv("MEDIA_DIR", "uploads/media"),
 	}
 
 	fmt.Printf("[config] Loaded environment: APP_ENV=%s  DB_HOST=%s\n", env.AppEnv, env.DBHost)

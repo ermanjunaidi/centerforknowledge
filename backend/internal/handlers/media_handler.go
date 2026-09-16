@@ -2,21 +2,20 @@ package handlers
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
-
-	"backend/internal/models"
-	"backend/internal/repository"
 )
 
-// maxMediaBytes mirrors fiber.Config.BodyLimit; kept here so the
-// handler can answer 413 with a JSON envelope instead of fiber's plain text.
+// maxMediaBytes mirrors fiber.Config.BodyLimit; kept here so the handler
+// can answer 413 with a JSON envelope instead of fiber's plain text.
 const maxMediaBytes = 10 << 20
 
 // mediaExtByType maps sniffed MIME types to the canonical stored extension.
@@ -28,16 +27,25 @@ var mediaExtByType = map[string]string{
 	"image/webp": ".webp",
 }
 
-// MediaHandler serves uploaded images stored as blobs in Postgres:
-// admin uploads (auth + content:write), public serving for <img> tags
-// (no auth — the landing page embeds them), admin delete.
+// storedNameRx guards Serve/Delete: only ever touch files whose names the
+// Upload handler could have produced (lowercase slug + known extension).
+// This is the path-traversal firewall for the public GET route — anything
+// containing slashes, dots-before-slash (..) or uppercase is rejected
+// before it reaches the filesystem.
+var storedNameRx = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,250}$`)
+
+// MediaHandler serves images stored as plain files under an uploads
+// directory inside the backend folder (MEDIA_DIR, git-ignored). Uploads
+// are admin-authenticated; serving is public because landing-page <img>
+// tags cannot attach Authorization headers.
 type MediaHandler struct {
-	mediaRepo *repository.MediaRepository
+	dir string
 }
 
-// NewMediaHandler wires the dependencies.
-func NewMediaHandler(mediaRepo *repository.MediaRepository) *MediaHandler {
-	return &MediaHandler{mediaRepo: mediaRepo}
+// NewMediaHandler pins the storage directory. main.go is responsible for
+// MkdirAll + writability checks at startup.
+func NewMediaHandler(dir string) *MediaHandler {
+	return &MediaHandler{dir: dir}
 }
 
 var mediaSlugRx = regexp.MustCompile(`[^a-z0-9]+`)
@@ -79,14 +87,14 @@ func detectMediaExt(sniffed []byte, declaredName string) (mime string, ext strin
 // MediaUploadResponse is the POST /api/media result: the admin form stores
 // the returned url in its image column.
 type MediaUploadResponse struct {
-	ID          uint   `json:"id"`
 	Filename    string `json:"filename"`
 	URL         string `json:"url"`
 	ContentType string `json:"content_type"`
 	Size        int64  `json:"size"`
 }
 
-// Upload handles POST /api/media (multipart field "file").
+// Upload handles POST /api/media (multipart field "file"), writing the
+// bytes to the uploads dir with a collision-safe unique name.
 func (h *MediaHandler) Upload(c *fiber.Ctx) error {
 	file, err := c.FormFile("file")
 	if err != nil {
@@ -127,82 +135,97 @@ func (h *MediaHandler) Upload(c *fiber.Ctx) error {
 		})
 	}
 
-	// Collision-safe unique filename: base.jpg, base-2.jpg, base-3.jpg, ...
-	// Loop terminates because an INSERT race surfacing later is still blocked
-	// by the unique index; 100 covers adversarial inputs with graceful 409.
+	// Collision-safe unique filename: base.jpg, base-2.jpg, base-3.jpg…
+	// O_EXCL makes create-else-fail atomic, so two concurrent uploads
+	// can never interleave onto the same name. 100 attempts bounds
+	// adversarial inputs with a graceful 409.
 	base := sanitizeMediaBase(file.Filename)
-	filename := base + ext
-	for i := 2; ; i++ {
-		taken, err := h.mediaRepo.Exists(filename)
+	for i := 1; i <= 100; i++ {
+		filename := base + ext
+		if i > 1 {
+			filename = base + "-" + strconv.Itoa(i) + ext
+		}
+		out, err := os.OpenFile(filepath.Join(h.dir, filename), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
-		}
-		if !taken {
-			break
-		}
-		if i > 100 {
-			return c.Status(fiber.StatusConflict).JSON(fiber.Map{
-				"error": "too many files with the same name already uploaded",
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "failed to store image",
 			})
 		}
-		filename = base + "-" + strconv.Itoa(i) + ext
-	}
-
-	media := &models.Media{
-		Filename:    filename,
-		ContentType: mime,
-		Size:        int64(len(data)),
-		Data:        data,
-	}
-	if err := h.mediaRepo.Create(media); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "failed to store image",
+		if _, err := out.Write(data); err != nil {
+			out.Close()
+			os.Remove(filepath.Join(h.dir, filename))
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "failed to store image",
+			})
+		}
+		if err := out.Close(); err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+				"error": "failed to store image",
+			})
+		}
+		return c.Status(fiber.StatusCreated).JSON(MediaUploadResponse{
+			Filename:    filename,
+			URL:         "/api/media/" + filename,
+			ContentType: mime,
+			Size:        int64(len(data)),
 		})
 	}
-
-	return c.Status(fiber.StatusCreated).JSON(MediaUploadResponse{
-		ID:          media.ID,
-		Filename:    media.Filename,
-		URL:         "/api/media/" + media.Filename,
-		ContentType: media.ContentType,
-		Size:        media.Size,
+	return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+		"error": "too many files with the same name already uploaded",
 	})
+}
+
+// resolveStoredName turns a URL filename into a checked absolute path, or
+// "" when the name is malformed / tries to escape the uploads dir.
+func (h *MediaHandler) resolveStoredName(name string) string {
+	if !storedNameRx.MatchString(name) || strings.Contains(name, "..") {
+		return ""
+	}
+	return filepath.Join(h.dir, name)
 }
 
 // Serve handles GET /api/media/:filename — public by design: plain <img>
 // tags on the landing page cannot attach an Authorization header.
 func (h *MediaHandler) Serve(c *fiber.Ctx) error {
-	media, err := h.mediaRepo.FindByFilename(c.Params("filename"))
-	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
-	}
-	if media == nil {
+	path := h.resolveStoredName(c.Params("filename"))
+	if path == "" {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "media not found"})
 	}
-	c.Set(fiber.HeaderContentType, media.ContentType)
-	// Blobs are untrusted admin uploads: refuse MIME sniffing. One hour of
-	// cache is safe even after replacement because filenames collide-guard
-	// against overwriting (uploads never reuse a name).
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "media not found"})
+	}
+	// Sniff per request (cheap, first 512 bytes) instead of trusting stored
+	// extensions: files can be placed in the folder manually. SVG is the
+	// known sniffing blind spot (detected as text/xml), keyed off the
+	// validated .svg extension.
+	if strings.HasSuffix(strings.ToLower(c.Params("filename")), ".svg") {
+		c.Set(fiber.HeaderContentType, "image/svg+xml")
+	} else {
+		c.Set(fiber.HeaderContentType, http.DetectContentType(data))
+	}
+	// Uploaded bytes are untrusted: refuse MIME sniffing. Filenames never
+	// get overwritten (uploads collide-guard), so caching is safe.
 	c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
 	c.Set(fiber.HeaderCacheControl, "public, max-age=3600")
-	return c.Send(media.Data)
+	return c.Send(data)
 }
 
-// Delete handles DELETE /api/media/:id (admin, content:delete).
+// Delete handles DELETE /api/media/:filename (admin, content:delete).
 func (h *MediaHandler) Delete(c *fiber.Ctx) error {
-	id, err := strconv.Atoi(c.Params("id"))
-	if err != nil || id <= 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid media id"})
+	name := c.Params("filename")
+	path := h.resolveStoredName(name)
+	if path == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid media filename"})
 	}
-	media, err := h.mediaRepo.FindByID(uint(id))
-	if err != nil {
+	if err := os.Remove(path); err != nil {
+		if os.IsNotExist(err) {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "media not found"})
+		}
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
-	if media == nil {
-		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "media not found"})
-	}
-	if err := h.mediaRepo.Delete(media.ID); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
-	}
-	return c.JSON(fiber.Map{"deleted": 1, "filename": media.Filename})
+	return c.JSON(fiber.Map{"deleted": 1, "filename": name})
 }
