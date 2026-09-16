@@ -10,13 +10,15 @@ import (
 // SetupRoutes registers all API routes.
 //
 // Permission layout:
-//   /api/auth/*           — public + auth-protected (PostLogin reads JWT)
-//   /api/auth/me          — JWT-only (any authenticated user)
-//   /api/dashboard/*      — gated by `dashboard:read`
-//   /api/users/*          — gated per-endpoint by `users:*` permissions
-//   /api/roles/*          — gated per-endpoint by `roles:*` permissions
-//   /api/permissions      — `roles:read` (admin UI catalog)
-//   /api/content/*        — gated per-endpoint by `content:*` permissions
+//
+//	/api/auth/*           — public + auth-protected (PostLogin reads JWT)
+//	/api/auth/me          — JWT-only (any authenticated user)
+//	/api/dashboard/*      — gated by `dashboard:read`
+//	/api/users/*          — gated per-endpoint by `users:*` permissions
+//	/api/roles/*          — gated per-endpoint by `roles:*` permissions
+//	/api/permissions      — `roles:read` (admin UI catalog)
+//	/api/content/*        — gated per-endpoint by `content:*` permissions
+//	/api/site             — public landing-page bundle (no auth)
 func SetupRoutes(
 	app *fiber.App,
 	authHandler *handlers.AuthHandler,
@@ -24,9 +26,14 @@ func SetupRoutes(
 	roleHandler *handlers.RoleHandler,
 	contentHandler *handlers.ContentHandler,
 	dashboardHandler *handlers.DashboardHandler,
+	siteHandler *handlers.SiteHandler,
 	jwtSecret string,
 ) {
 	api := app.Group("/api")
+
+	// Public website bundle for the landing page: site copy/settings plus
+	// the topics / initiatives / resources / regions catalog.
+	api.Get("/site", siteHandler.Site)
 
 	resolver := func() string { return jwtSecret }
 

@@ -37,6 +37,8 @@ export interface AuthResponse {
 // Mirrors backend/internal/models/content.go (Topic / Initiative / Resource /
 // Region) plus the dashboard summary payload.
 
+export type TopicDisplay = "tile" | "link" | "hidden"
+
 export interface Topic {
   id: number
   name: string
@@ -44,6 +46,8 @@ export interface Topic {
   description: string
   color: string
   image: string
+  alt: string
+  display: TopicDisplay
   sort_order: number
   created_at: string
   updated_at: string
@@ -55,6 +59,10 @@ export interface Initiative {
   slug: string
   tagline: string
   url: string
+  image: string
+  alt: string
+  topic_id: number | null
+  topic?: Topic | null
   created_at: string
   updated_at: string
 }
@@ -81,6 +89,86 @@ export interface Region {
   slug: string
   created_at: string
   updated_at: string
+}
+
+// ─── Public site bundle (GET /api/site) ─────────────────────────────────────
+// The landing page renders entirely from this payload: content catalog rows
+// plus the site_settings key/value store (JSON documents, shapes defined by
+// the frontend consumer). Mirrors backend SiteBundle + bootstrapSettings.
+
+export interface NavLinkItem {
+  label: string
+  href: string
+  button?: boolean
+  cookie?: boolean
+}
+
+export interface SiteCopy {
+  name: string
+  fullName: string
+  tagline: string
+  heroIntro: string
+  heroTitleStart: string
+  heroTitleLink: string
+  heroTitleEnd: string
+  heroImage: string
+  heroImageAlt: string
+  copyright: string
+}
+
+export interface GlobalReachCopy {
+  title: string
+  intro: string
+  mapImage: string
+  mapAlt: string
+}
+
+export interface HowYouCanHelpCopy {
+  title: string
+  description: string
+  cta: string
+  ctaHref: string
+  secondary: string
+  secondaryHref: string
+}
+
+export interface StayInformedCopy {
+  title: string
+  submit: string
+}
+
+export interface FooterData {
+  main: NavLinkItem[]
+  ourWork: NavLinkItem
+  regions: NavLinkItem[]
+  topics: NavLinkItem[]
+  centers: NavLinkItem[]
+  offices: NavLinkItem[]
+  additional: NavLinkItem[]
+}
+
+export interface SiteSettings {
+  site: SiteCopy
+  "nav.primary": NavLinkItem[]
+  "nav.secondary": NavLinkItem[]
+  "nav.donate": NavLinkItem
+  "nav.quick": NavLinkItem[]
+  "nav.filter_topics": NavLinkItem[]
+  "home.hero_insights": { url: string }[]
+  "home.what_we_do": string
+  "home.projects_intro": string
+  "home.global_reach": GlobalReachCopy
+  "home.how_you_can_help": HowYouCanHelpCopy
+  "home.stay_informed": StayInformedCopy
+  footer: FooterData
+}
+
+export interface SiteBundle {
+  settings: SiteSettings
+  topics: Topic[]
+  initiatives: Initiative[]
+  resources: Resource[]
+  regions: Region[]
 }
 
 // ─── Dashboard summary ───────────────────────────────────────────────────────

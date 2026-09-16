@@ -48,6 +48,15 @@ func slugify(s string) string {
 
 // ─── Topics ──────────────────────────────────────────────────────────────
 
+// TopicDisplays is the allowed set for Topic.Display. "tile" renders as an
+// image card in the landing topics grid, "link" as an Other Topics row
+// entry, "hidden" only as a reference/tag (never rendered on its own).
+var TopicDisplays = map[string]bool{
+	"tile":   true,
+	"link":   true,
+	"hidden": true,
+}
+
 // CreateTopicInput is the payload accepted by POST /api/content/topics.
 type CreateTopicInput struct {
 	Name        string `json:"name"`
@@ -55,6 +64,8 @@ type CreateTopicInput struct {
 	Description string `json:"description"`
 	Color       string `json:"color"`
 	Image       string `json:"image"`
+	Alt         string `json:"alt"`
+	Display     string `json:"display"`
 	SortOrder   int    `json:"sort_order"`
 }
 
@@ -65,6 +76,8 @@ type UpdateTopicInput struct {
 	Description *string `json:"description"`
 	Color       *string `json:"color"`
 	Image       *string `json:"image"`
+	Alt         *string `json:"alt"`
+	Display     *string `json:"display"`
 	SortOrder   *int    `json:"sort_order"`
 }
 
@@ -86,12 +99,21 @@ func (s *ContentService) CreateTopic(input *CreateTopicInput) (*models.Topic, er
 	if err := s.ensureSlugAvailable("topics", slug, 0); err != nil {
 		return nil, err
 	}
+	display := strings.TrimSpace(input.Display)
+	if display == "" {
+		display = "tile"
+	}
+	if !TopicDisplays[display] {
+		return nil, errors.New("display must be one of: tile, link, hidden")
+	}
 	topic := &models.Topic{
 		Name:        strings.TrimSpace(input.Name),
 		Slug:        slug,
 		Description: input.Description,
 		Color:       input.Color,
 		Image:       input.Image,
+		Alt:         input.Alt,
+		Display:     display,
 		SortOrder:   input.SortOrder,
 	}
 	if err := s.contentRepo.Create(&topic); err != nil {
@@ -130,6 +152,16 @@ func (s *ContentService) UpdateTopic(id uint, input *UpdateTopicInput) (*models.
 	if input.Image != nil {
 		topic.Image = *input.Image
 	}
+	if input.Alt != nil {
+		topic.Alt = *input.Alt
+	}
+	if input.Display != nil {
+		display := strings.TrimSpace(*input.Display)
+		if !TopicDisplays[display] {
+			return nil, errors.New("display must be one of: tile, link, hidden")
+		}
+		topic.Display = display
+	}
 	if input.SortOrder != nil {
 		topic.SortOrder = *input.SortOrder
 	}
@@ -159,6 +191,9 @@ type CreateInitiativeInput struct {
 	Slug    string `json:"slug"`
 	Tagline string `json:"tagline"`
 	URL     string `json:"url"`
+	Image   string `json:"image"`
+	Alt     string `json:"alt"`
+	TopicID *uint  `json:"topic_id"`
 }
 
 // UpdateInitiativeInput is the payload accepted by PUT /api/content/initiatives/:id.
@@ -167,6 +202,9 @@ type UpdateInitiativeInput struct {
 	Slug    *string `json:"slug"`
 	Tagline *string `json:"tagline"`
 	URL     *string `json:"url"`
+	Image   *string `json:"image"`
+	Alt     *string `json:"alt"`
+	TopicID *uint   `json:"topic_id"`
 }
 
 // ListInitiatives returns every initiative ordered for display.
@@ -186,11 +224,24 @@ func (s *ContentService) CreateInitiative(input *CreateInitiativeInput) (*models
 	if err := s.ensureSlugAvailable("initiatives", slug, 0); err != nil {
 		return nil, err
 	}
+	// topic_id == 0 is the "no topic" sentinel (mirrors the update path).
+	topicID := input.TopicID
+	if topicID != nil && *topicID == 0 {
+		topicID = nil
+	}
+	if topicID != nil {
+		if err := s.validateTopic(*topicID); err != nil {
+			return nil, err
+		}
+	}
 	initiative := &models.Initiative{
 		Title:   strings.TrimSpace(input.Title),
 		Slug:    slug,
 		Tagline: input.Tagline,
 		URL:     input.URL,
+		Image:   input.Image,
+		Alt:     input.Alt,
+		TopicID: topicID,
 	}
 	if err := s.contentRepo.Create(&initiative); err != nil {
 		return nil, err
@@ -225,6 +276,23 @@ func (s *ContentService) UpdateInitiative(id uint, input *UpdateInitiativeInput)
 	if input.URL != nil {
 		initiative.URL = *input.URL
 	}
+	if input.Image != nil {
+		initiative.Image = *input.Image
+	}
+	if input.Alt != nil {
+		initiative.Alt = *input.Alt
+	}
+	if input.TopicID != nil {
+		// topic_id == 0 is the clear sentinel (no topic has id 0).
+		if *input.TopicID == 0 {
+			initiative.TopicID = nil
+		} else {
+			if err := s.validateTopic(*input.TopicID); err != nil {
+				return nil, err
+			}
+			initiative.TopicID = input.TopicID
+		}
+	}
 	if err := s.contentRepo.Update(&initiative); err != nil {
 		return nil, err
 	}
@@ -247,20 +315,20 @@ func (s *ContentService) DeleteInitiative(id uint) error {
 
 // ResourceTypes is the allowed set for Resource.ResourceType.
 var ResourceTypes = map[string]bool{
-	"insights":              true,
-	"research":              true,
+	"insights":               true,
+	"research":               true,
 	"technical_perspectives": true,
 }
 
 // CreateResourceInput is the payload accepted by POST /api/content/resources.
 type CreateResourceInput struct {
-	Title         string `json:"title"`
-	Slug          string `json:"slug"`
-	ResourceType  string `json:"resource_type"`
-	Summary       string `json:"summary"`
-	Featured      bool   `json:"featured"`
+	Title         string     `json:"title"`
+	Slug          string     `json:"slug"`
+	ResourceType  string     `json:"resource_type"`
+	Summary       string     `json:"summary"`
+	Featured      bool       `json:"featured"`
 	PublishedDate *time.Time `json:"published_date"`
-	TopicID       *uint  `json:"topic_id"`
+	TopicID       *uint      `json:"topic_id"`
 }
 
 // UpdateResourceInput is the payload accepted by PUT /api/content/resources/:id.

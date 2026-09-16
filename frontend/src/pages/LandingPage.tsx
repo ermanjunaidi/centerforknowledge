@@ -1,38 +1,60 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Link } from "react-router"
-import { Menu, Search, X } from "lucide-react"
+import { Loader2, Menu, Search, X } from "lucide-react"
 import logocki from "@/assets/logocki.jpeg"
 import { useAuth } from "@/context/AuthContext"
-import {
-  ckiSite,
-  ckiNav,
-  ckiSecondaryNav,
-  ckiDonate,
-  ckiQuickLinks,
-  ckiWhatWeDo,
-  ckiTopics,
-  ckiOtherTopics,
-  ckiProjectsIntro,
-  ckiProjects,
-  ckiGlobalReach,
-  ckiRegions,
-  ckiResources,
-  ckiHowYouCanHelp,
-  ckiStayInformed,
-  ckiFooter,
-} from "@/data/wriData"
+import { ApiError, siteApi } from "@/lib/api"
+import type { Initiative, Resource, ResourceType, SiteBundle, Topic } from "@/lib/types"
+
+// Landing page konten sepenuhnya datang dari database via GET /api/site
+// (site_settings copy + content catalog topics/initiatives/resources/regions).
+// Dulu data di-hardcode di src/data/wriData.ts; sekarang database adalah
+// satu-satunya sumber — rubah lewat admin Content atau SQL untuk update.
 
 // Palette extracted from the live CKI site + "halaman depan" design mockup.
 // Colors used inline: olive dark #303e2c, gold #bdbd45, deep olive #7c6d2a,
 // muted olive #8f8e6d, cream #f4f0e4, ink #1a1a1a, footer #303030.
 // All navigation is intentionally unlinked (static frontend clone).
 
-function Logo({ white = false }: { white?: boolean }) {
+const RESOURCE_TYPE_LABELS: Partial<Record<ResourceType, string>> = {
+  insights: "Insights",
+  research: "Research",
+  technical_perspectives: "Technical Perspectives",
+}
+
+function fmtDateId(input: string | null): string {
+  if (!input) return ""
+  const d = new Date(input)
+  if (Number.isNaN(d.valueOf())) return ""
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(d)
+}
+
+function tileTopics(topics: Topic[]): Topic[] {
+  return topics.filter((t) => t.display === "tile")
+}
+
+function linkTopics(topics: Topic[]): Topic[] {
+  return topics.filter((t) => t.display === "link")
+}
+
+function projectDescription(item: Initiative): string {
+  return item.tagline
+}
+
+function resourceLabel(item: Resource): string {
+  return RESOURCE_TYPE_LABELS[item.resource_type] ?? item.resource_type
+}
+
+function Logo({ white = false, siteName }: { white?: boolean; siteName: string }) {
   return (
     <div className="flex cursor-default items-center gap-2">
       <img
         src={logocki}
-        alt={ckiSite.name}
+        alt={siteName}
         className={white ? "h-10 w-auto rounded-sm bg-white p-1" : "h-9 w-auto"}
       />
       <div className="flex flex-col items-start leading-tight text-left">
@@ -68,20 +90,89 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   )
 }
 
+function LandingSkeleton() {
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-white text-[#7c6d2a]">
+      <Loader2 className="h-7 w-7 animate-spin" />
+      <p className="text-sm font-semibold uppercase tracking-[0.14em]">
+        Memuat konten…
+      </p>
+    </div>
+  )
+}
+
+function LandingError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-white px-6 text-center text-[#1a1a1a]">
+      <h1 className="text-lg font-bold text-[#7c6d2a]">Konten tidak dapat dimuat</h1>
+      <p className="max-w-md text-sm text-[#4a4a4a]">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="cursor-pointer rounded-sm border border-[#7c6d2a] px-4 py-2 text-sm font-bold text-[#7c6d2a] hover:bg-[#7c6d2a] hover:text-white"
+      >
+        Coba lagi
+      </button>
+    </div>
+  )
+}
+
 export default function LandingPage() {
   const { isAuthenticated } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [bundle, setBundle] = useState<SiteBundle | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    siteApi
+      .get()
+      .then((b) => {
+        if (!cancelled) setBundle(b)
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return
+        setError(
+          e instanceof ApiError
+            ? `${e.message} (HTTP ${e.status})`
+            : "Gagal terhubung ke server konten.",
+        )
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [reloadKey])
+
+  if (error) {
+    return (
+      <LandingError message={error} onRetry={() => { setError(null); setBundle(null); setReloadKey((k) => k + 1) }} />
+    )
+  }
+  if (!bundle) {
+    return <LandingSkeleton />
+  }
+
+  const settings = bundle.settings
+  const site = settings.site
+  const donate = settings["nav.donate"]
+  const whatWeDo = settings["home.what_we_do"]
+  const projectsIntro = settings["home.projects_intro"]
+  const globalReach = settings["home.global_reach"]
+  const howYouCanHelp = settings["home.how_you_can_help"]
+  const stayInformed = settings["home.stay_informed"]
+  const footer = settings.footer
 
   return (
     <div className="flex min-h-svh flex-col bg-white font-sans text-[#1a1a1a] antialiased">
       {/* ── Header ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 border-b border-[#e5e0d2] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-[76px] max-w-[1390px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Logo />
+          <Logo siteName={site.name} />
 
           <nav className="hidden cursor-default items-center gap-7 xl:flex">
-            {ckiNav.map((item) => (
+            {(settings["nav.primary"] ?? []).map((item) => (
               <span
                 key={item.label}
                 className="text-[15px] font-semibold text-[#4a4a4a]"
@@ -90,7 +181,7 @@ export default function LandingPage() {
               </span>
             ))}
             <span className="h-5 w-px bg-[#e5e0d2]" />
-            {ckiSecondaryNav.map((item) => (
+            {(settings["nav.secondary"] ?? []).map((item) => (
               <span
                 key={item.label}
                 className="text-[15px] font-semibold text-[#4a4a4a]"
@@ -133,7 +224,7 @@ export default function LandingPage() {
               </>
             )}
             <span className="hidden cursor-default rounded-sm bg-[#7c6d2a] px-4 py-2 text-sm font-bold text-white lg:inline-block">
-              {ckiDonate.label}
+              {donate.label}
             </span>
             <button
               type="button"
@@ -163,7 +254,7 @@ export default function LandingPage() {
         {mobileOpen && (
           <div className="border-t border-[#e5e0d2] bg-white px-4 py-4 lg:hidden">
             <div className="flex cursor-default flex-col gap-3">
-              {ckiNav.map((item) => (
+              {(settings["nav.primary"] ?? []).map((item) => (
                 <span
                   key={item.label}
                   onClick={() => setMobileOpen(false)}
@@ -172,7 +263,7 @@ export default function LandingPage() {
                   {item.label}
                 </span>
               ))}
-              {ckiSecondaryNav.map((item) => (
+              {(settings["nav.secondary"] ?? []).map((item) => (
                 <span
                   key={item.label}
                   onClick={() => setMobileOpen(false)}
@@ -182,7 +273,7 @@ export default function LandingPage() {
                 </span>
               ))}
               <div className="mt-2 flex flex-col gap-2 border-t border-[#e5e0d2] pt-3">
-                {ckiQuickLinks.map((item) => (
+                {(settings["nav.quick"] ?? []).map((item) => (
                   <span
                     key={item.label}
                     onClick={() => setMobileOpen(false)}
@@ -233,12 +324,12 @@ export default function LandingPage() {
       <section className="bg-[#f4f0e4]">
         <div className="mx-auto max-w-[1390px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#7c6d2a]">
-            {ckiSite.heroIntro}
+            {site.heroIntro}
           </p>
           <h1 className="mt-4 max-w-3xl font-serif text-3xl font-semibold leading-tight text-[#1a1a1a] sm:text-4xl lg:text-[2.75rem]">
-            {ckiSite.heroTitleStart}
-            <span className="text-[#7c6d2a]">{ckiSite.heroTitleLink}</span>
-            {ckiSite.heroTitleEnd}
+            {site.heroTitleStart}
+            <span className="text-[#7c6d2a]">{site.heroTitleLink}</span>
+            {site.heroTitleEnd}
           </h1>
         </div>
       </section>
@@ -247,10 +338,10 @@ export default function LandingPage() {
       <section id="topics" className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
         <SectionLabel>Apa Yang Kita Lakukan</SectionLabel>
         <p className="mt-5 max-w-4xl text-lg leading-relaxed text-[#4a4a4a] sm:text-xl">
-          {ckiWhatWeDo}
+          {whatWeDo}
         </p>
         <div className="mt-8 grid cursor-default grid-cols-1 gap-4 sm:grid-cols-3">
-          {ckiTopics.map((topic) => (
+          {tileTopics(bundle.topics ?? []).map((topic) => (
             <div
               key={topic.name}
               className="relative flex h-52 flex-col justify-end overflow-hidden rounded-md"
@@ -271,12 +362,12 @@ export default function LandingPage() {
           <span className="text-xs font-bold uppercase tracking-wider text-[#8f8e6d]">
             Other Topics
           </span>
-          {ckiOtherTopics.map((topic) => (
+          {linkTopics(bundle.topics ?? []).map((topic) => (
             <span
-              key={topic.label}
+              key={topic.name}
               className="text-sm font-semibold text-[#7c6d2a]"
             >
-              {topic.label}
+              {topic.name}
             </span>
           ))}
         </div>
@@ -287,10 +378,10 @@ export default function LandingPage() {
         <div className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
           <SectionLabel>Program &amp; Inisiatif</SectionLabel>
           <p className="mt-5 max-w-4xl text-lg font-medium leading-relaxed text-[#4a4a4a] sm:text-xl">
-            {ckiProjectsIntro}
+            {projectsIntro}
           </p>
           <div className="mt-8 grid cursor-default gap-6 sm:grid-cols-2">
-            {ckiProjects.map((item) => (
+            {(bundle.initiatives ?? []).map((item) => (
               <div
                 key={item.title}
                 className="flex flex-col overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-[#e5e0d2]"
@@ -307,7 +398,7 @@ export default function LandingPage() {
                     {item.title}
                   </h3>
                   <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4a4a4a]">
-                    {item.description}
+                    {projectDescription(item)}
                   </p>
                 </div>
               </div>
@@ -320,25 +411,25 @@ export default function LandingPage() {
       <section id="regions" className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <div>
-            <SectionLabel>{ckiGlobalReach.title}</SectionLabel>
+            <SectionLabel>{globalReach.title}</SectionLabel>
             <p className="mt-4 text-[15px] leading-relaxed text-[#4a4a4a]">
-              {ckiGlobalReach.intro}
+              {globalReach.intro}
             </p>
             <div className="mt-6 flex cursor-default flex-wrap gap-2.5">
-              {ckiRegions.map((region) => (
+              {(bundle.regions ?? []).map((region) => (
                 <span
-                  key={region.label}
+                  key={region.name}
                   className="rounded-full border border-[#7c6d2a] px-4 py-1.5 text-sm font-semibold text-[#7c6d2a]"
                 >
-                  {region.label}
+                  {region.name}
                 </span>
               ))}
             </div>
           </div>
           <div className="overflow-hidden rounded-lg bg-[#f4f0e4] p-4 ring-1 ring-[#e5e0d2] sm:p-6">
             <img
-              src={ckiGlobalReach.mapImage}
-              alt={ckiGlobalReach.mapAlt}
+              src={globalReach.mapImage}
+              alt={globalReach.mapAlt}
               className="h-auto w-full"
             />
           </div>
@@ -350,21 +441,23 @@ export default function LandingPage() {
         <div className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
           <SectionLabel>Sumber Daya</SectionLabel>
           <div className="mt-6 grid cursor-default gap-5 md:grid-cols-3">
-            {ckiResources.map((item) => (
+            {(bundle.resources ?? []).slice(0, 3).map((item) => (
               <div
                 key={item.title}
                 className="flex flex-col rounded-lg bg-white p-5 shadow-sm ring-1 ring-[#e5e0d2]"
               >
                 <span className="text-xs font-bold uppercase tracking-wider text-[#7c6d2a]">
-                  {item.tag}
+                  {item.topic?.name ?? ""}
                 </span>
                 <h3 className="mt-3 flex-1 text-base font-bold leading-snug text-[#1a1a1a]">
                   {item.title}
                 </h3>
                 <div className="mt-4 flex items-center gap-2 text-xs text-[#8f8e6d]">
-                  <span className="font-semibold text-[#7c6d2a]">{item.type}</span>
+                  <span className="font-semibold text-[#7c6d2a]">
+                    {resourceLabel(item)}
+                  </span>
                   <span>·</span>
-                  <span>{item.date}</span>
+                  <span>{fmtDateId(item.published_date)}</span>
                 </div>
               </div>
             ))}
@@ -378,23 +471,23 @@ export default function LandingPage() {
           <div className="grid gap-10 border-b border-white/10 py-14 lg:grid-cols-2">
             <div>
               <h3 className="text-xl font-bold uppercase tracking-wider text-[#bdbd45]">
-                {ckiHowYouCanHelp.title}
+                {howYouCanHelp.title}
               </h3>
               <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80">
-                {ckiHowYouCanHelp.description}
+                {howYouCanHelp.description}
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <span className="cursor-default rounded-sm bg-[#bdbd45] px-5 py-2.5 text-sm font-bold text-[#1a1a1a]">
-                  {ckiHowYouCanHelp.cta}
+                  {howYouCanHelp.cta}
                 </span>
                 <span className="cursor-default rounded-sm border border-white/50 px-5 py-2.5 text-sm font-bold text-white">
-                  {ckiHowYouCanHelp.secondary}
+                  {howYouCanHelp.secondary}
                 </span>
               </div>
             </div>
             <div>
               <h3 className="text-xl font-bold uppercase tracking-wider text-[#bdbd45]">
-                {ckiStayInformed.title}
+                {stayInformed.title}
               </h3>
               <form
                 className="mt-6 flex flex-col gap-3 sm:flex-row"
@@ -411,7 +504,7 @@ export default function LandingPage() {
                   type="submit"
                   className="h-11 cursor-pointer rounded-sm bg-[#bdbd45] px-6 text-sm font-bold text-[#1a1a1a] transition-colors hover:bg-[#d2d25e]"
                 >
-                  {ckiStayInformed.submit}
+                  {stayInformed.submit}
                 </button>
               </form>
             </div>
@@ -423,7 +516,7 @@ export default function LandingPage() {
                 Main
               </h4>
               <ul className="mt-4 space-y-2">
-                {ckiFooter.main.map((link) => (
+                {(footer.main ?? []).map((link) => (
                   <li key={link.label}>
                     <span className="text-sm text-white/80">{link.label}</span>
                   </li>
@@ -435,10 +528,10 @@ export default function LandingPage() {
                 Our Work
               </h4>
               <p className="mt-4 text-sm font-semibold text-white/80">
-                {ckiFooter.ourWork.label}
+                {footer.ourWork?.label}
               </p>
               <ul className="mt-3 space-y-2">
-                {ckiFooter.regions.map((link) => (
+                {(footer.regions ?? []).map((link) => (
                   <li key={link.label}>
                     <span className="text-sm text-white/80">{link.label}</span>
                   </li>
@@ -450,14 +543,14 @@ export default function LandingPage() {
                 Topics &amp; Centers
               </h4>
               <ul className="mt-4 space-y-2">
-                {ckiFooter.topics.map((link) => (
+                {(footer.topics ?? []).map((link) => (
                   <li key={link.label}>
                     <span className="text-sm text-white/80">{link.label}</span>
                   </li>
                 ))}
               </ul>
               <ul className="mt-4 space-y-2 border-t border-white/10 pt-4">
-                {ckiFooter.centers.map((link) => (
+                {(footer.centers ?? []).map((link) => (
                   <li key={link.label}>
                     <span className="text-sm text-white/80">{link.label}</span>
                   </li>
@@ -469,7 +562,7 @@ export default function LandingPage() {
                 International Websites
               </h4>
               <ul className="mt-4 space-y-2">
-                {ckiFooter.offices.map((link) => (
+                {(footer.offices ?? []).map((link) => (
                   <li key={link.label}>
                     <span className="text-sm text-white/80">{link.label}</span>
                   </li>
@@ -479,7 +572,7 @@ export default function LandingPage() {
                 Additional
               </h4>
               <ul className="mt-4 space-y-2">
-                {ckiFooter.additional.map((link) => (
+                {(footer.additional ?? []).map((link) => (
                   <li key={link.label}>
                     <span className="text-sm text-white/80">{link.label}</span>
                   </li>
@@ -489,9 +582,9 @@ export default function LandingPage() {
           </div>
 
           <div className="flex flex-col items-center justify-between gap-6 border-t border-white/15 py-8 sm:flex-row">
-            <Logo white />
+            <Logo white siteName={site.name} />
             <p className="text-center text-xs text-white/60">
-              © {new Date().getFullYear()} {ckiSite.copyright}. All rights
+              © {new Date().getFullYear()} {site.copyright}. All rights
               reserved.
             </p>
           </div>

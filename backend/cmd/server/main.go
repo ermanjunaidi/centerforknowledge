@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
@@ -92,6 +95,7 @@ func main() {
 		&models.Initiative{},
 		&models.Resource{},
 		&models.Region{},
+		&models.SiteSetting{},
 	); err != nil {
 		log.Fatalf("Failed to migrate database: %v", err)
 	}
@@ -101,6 +105,7 @@ func main() {
 	roleRepo := repository.NewRoleRepository(db)
 	permissionRepo := repository.NewPermissionRepository(db)
 	contentRepo := repository.NewContentRepository(db)
+	settingRepo := repository.NewSettingRepository(db)
 
 	if err := bootstrapRBAC(permissionRepo, roleRepo); err != nil {
 		log.Fatalf("Failed to bootstrap RBAC: %v", err)
@@ -111,6 +116,10 @@ func main() {
 		// the admin API (this previously crash-looped the server on a
 		// soft-deleted seed slug colliding with the unique index).
 		log.Printf("[warn] Failed to bootstrap content seed (continuing): %v", err)
+	}
+
+	if err := bootstrapSettings(db); err != nil {
+		log.Printf("[warn] Failed to bootstrap site settings seed (continuing): %v", err)
 	}
 
 	// Seed default users di SEMUA environment (bukan hanya development).
@@ -133,6 +142,7 @@ func main() {
 	roleHandler := handlers.NewRoleHandler(roleService, permissionRepo)
 	contentHandler := handlers.NewContentHandler(contentService)
 	dashboardHandler := handlers.NewDashboardHandler(userRepo, roleRepo, permissionRepo, contentRepo)
+	siteHandler := handlers.NewSiteHandler(settingRepo, contentRepo)
 
 	// ─── Fiber App ─────────────────────────────────────────────────────────────
 	app := fiber.New(fiber.Config{
@@ -188,7 +198,7 @@ func main() {
 		})
 	})
 
-	routes.SetupRoutes(app, authHandler, userHandler, roleHandler, contentHandler, dashboardHandler, env.JWTSecret)
+	routes.SetupRoutes(app, authHandler, userHandler, roleHandler, contentHandler, dashboardHandler, siteHandler, env.JWTSecret)
 
 	addr := fmt.Sprintf(":%s", env.AppPort)
 	log.Printf("[server] Starting on %s (env=%s)", addr, env.AppEnv)
@@ -296,22 +306,25 @@ func bootstrapRBAC(
 	return nil
 }
 
-// bootstrapContent seeds a starter content catalog modeled after wri.org
-// (topics, initiatives, resources, regions). Idempotent: skips rows whose
-// slug already exists, so admin edits are never overwritten.
+// bootstrapContent seeds the CKI landing-page catalog (topics, initiatives,
+// resources, regions). Mirrors migrations/002_cki_content.sql so fresh
+// installs and migrated databases converge on the same rows. Idempotent:
+// skips rows whose slug already exists, so admin edits are never overwritten.
 func bootstrapContent(db *gorm.DB) error {
+	// Seed order matters: topics must exist before resolveTopicSlug is used
+	// to link initiatives and resources.
 	topics := []models.Topic{
-		{Name: "Cities", Slug: "cities", Color: "#f9c9bf", Image: "/wri/topic-cities.jpg", SortOrder: 1},
-		{Name: "Climate", Slug: "climate", Color: "#f4daa6", Image: "/wri/topic-climate.jpg", SortOrder: 2},
-		{Name: "Energy", Slug: "energy", Color: "#c9e1bd", Image: "/wri/topic-climate.jpg", SortOrder: 3},
-		{Name: "Food", Slug: "food", Color: "#f9c9bf", Image: "/wri/topic-food.jpg", SortOrder: 4},
-		{Name: "Forests", Slug: "forests", Color: "#c9e1bd", Image: "/wri/topic-forests.jpg", SortOrder: 5},
-		{Name: "Freshwater", Slug: "freshwater", Color: "#f4daa6", Image: "/wri/topic-water.jpg", SortOrder: 6},
-		{Name: "Ocean", Slug: "ocean", Color: "#f9c9bf", Image: "/wri/topic-ocean.jpg", SortOrder: 7},
-		{Name: "Business", Slug: "business", Color: "#c9e1bd", Image: "/wri/topic-ocean.jpg", SortOrder: 8},
-		{Name: "Economics", Slug: "economics", Color: "#f4daa6", Image: "/wri/topic-food.jpg", SortOrder: 9},
-		{Name: "Finance", Slug: "finance", Color: "#f9c9bf", Image: "/wri/topic-cities.jpg", SortOrder: 10},
-		{Name: "Equity & Governance", Slug: "equity-governance", Color: "#c9e1bd", Image: "/wri/topic-cities.jpg", SortOrder: 11},
+		{Name: "Kesehatan Publik", Slug: "kesehatan-publik", Color: "#cde3c4", Image: "/wri/topic-kesehatan.jpg", Alt: "Children biking in line on streets of Calle Colombia.", Display: "tile", SortOrder: 1},
+		{Name: "Climate", Slug: "climate", Color: "#fbe8be", Image: "/wri/topic-climate.jpg", Alt: "climate-flooding-city-bike", Display: "tile", SortOrder: 2},
+		{Name: "Ruang Publik", Slug: "ruang-publik", Color: "#cde3c4", Image: "/wri/topic-ruang-publik.jpg", Alt: "Cycle rickshaw walking in Keoladeo Ghana National Park in Bharatpur, India", Display: "tile", SortOrder: 3},
+		{Name: "Business", Slug: "business", Display: "link", SortOrder: 4},
+		{Name: "Economics", Slug: "economics", Display: "link", SortOrder: 5},
+		{Name: "Finance", Slug: "finance", Display: "link", SortOrder: 6},
+		{Name: "Equity & Governance", Slug: "equity-governance", Display: "link", SortOrder: 7},
+		{Name: "Buku", Slug: "buku", Display: "hidden", SortOrder: 8},
+		{Name: "Health", Slug: "health", Display: "hidden", SortOrder: 9},
+		{Name: "Cities", Slug: "cities", Display: "hidden", SortOrder: 10},
+		{Name: "Forests", Slug: "forests", Display: "hidden", SortOrder: 11},
 	}
 	for i := range topics {
 		if err := db.Unscoped().Where("slug = ?", topics[i].Slug).FirstOrCreate(&topics[i]).Error; err != nil {
@@ -319,11 +332,51 @@ func bootstrapContent(db *gorm.DB) error {
 		}
 	}
 
+	resolveTopicSlug := func(slug string) *uint {
+		var topic models.Topic
+		if err := db.Unscoped().Where("slug = ?", slug).First(&topic).Error; err != nil {
+			return nil
+		}
+		return &topic.ID
+	}
+
 	initiatives := []models.Initiative{
-		{Title: "Global Nature Watch", Slug: "global-nature-watch", URL: "/initiatives/global-nature-watch", Tagline: "Offering the latest data, technology and tools that empower people everywhere to better manage and protect forest landscapes."},
-		{Title: "UrbanShift", Slug: "urbanshift", URL: "/initiatives/urbanshift", Tagline: "A global program transforming cities for people and planet through sustainable, integrated and inclusive approaches to urban development."},
-		{Title: "NDC Partnership", Slug: "ndc-partnership", URL: "/initiatives/ndc-partnership", Tagline: "The NDC Partnership is a global initiative to help countries achieve their national climate commitments and ensure financial and technical assistance is delivered as efficiently as possible."},
-		{Title: "Partnering for Green Growth and the Global Goals 2030 (P4G)", Slug: "p4g", URL: "/initiatives/partnership-green-growth-and-global-goals-p4g", Tagline: "P4G helps early-stage climate businesses implementing solutions across food, water and energy systems to become investment ready."},
+		{
+			Title:   "Kolaborasi Universitas",
+			Slug:    "kolaborasi-universitas",
+			Tagline: "Kami membangun kemitraan riset jangka panjang dengan perguruan tinggi untuk menjawab persoalan nyata di lapangan—dari kesetaraan akses layanan dasar, konservasi mangrove, hingga pengendalian malaria. Bersama Universitas Diponegoro, riset tidak berhenti di jurnal, tapi menjadi dasar kebijakan dan aksi bersama masyarakat. Program: EQUITY, RKU Madu Mangrove, RKU Malaria",
+			URL:     "/initiatives/global-nature-watch",
+			Image:   "/wri/project-universitas.jpg",
+			Alt:     "Fork in the road",
+			TopicID: resolveTopicSlug("forests"),
+		},
+		{
+			Title:   "RAGA",
+			Slug:    "raga",
+			Tagline: "RAGA (Ruang Aman untuk Gerakan Advokasi) membangun ruang aman digital bagi pembela hak asasi manusia perempuan di Jawa Tengah dan Jogjakarta. Program ini memperkuat kapasitas keamanan digital agar suara pembela HAM tetap hadir tanpa rasa takut. Wilayah: Semarang, Mitra: LRC-KJHAM",
+			URL:     "/initiatives/urbanshift",
+			Image:   "/wri/project-raga.jpg",
+			Alt:     "early in the morning in the best light in Havana",
+			TopicID: resolveTopicSlug("cities"),
+		},
+		{
+			Title:   "Pantau Bareng JIIPE",
+			Slug:    "pantau-bareng-jiipe",
+			Tagline: "Bersama warga Desa Manyarejo, Gresik, kami membangun sistem pemantauan lingkungan berbasis warga (citizen science) di sekitar kawasan industri smelter tembaga JIIPE. Data yang dikumpulkan menjadi dasar forum advokasi warga, GIRI, untuk mendorong akuntabilitas lingkungan dan kesehatan. Wilayah: Gresik, Konsorsium: PATTIRO Gresik, CKI",
+			URL:     "/initiatives/ndc-partnership",
+			Image:   "/wri/project-jiipe.jpg",
+			Alt:     "Man in rural landscape looking at solar panel",
+			TopicID: resolveTopicSlug("climate"),
+		},
+		{
+			Title:   "Climate Citizen Assembly",
+			Slug:    "climate-citizen-assembly",
+			Tagline: "Melalui Musyawarah Warga Brebes, kami menghadirkan model demokrasi partisipatif untuk merumuskan solusi iklim dan pertanian regeneratif bersama 60 warga—mayoritas kelompok rentan dan generasi muda. Sebuah ruang di mana warga, bukan hanya pemerintah, ikut menentukan arah kebijakan. Wilayah: Brebes, Pendanaan: People Powered",
+			URL:     "/initiatives/partnership-green-growth-and-global-goals-p4g",
+			Image:   "/wri/project-assembly.jpg",
+			Alt:     "Woman and man installing a solar panel",
+			TopicID: resolveTopicSlug("finance"),
+		},
 	}
 	for i := range initiatives {
 		if err := db.Unscoped().Where("slug = ?", initiatives[i].Slug).FirstOrCreate(&initiatives[i]).Error; err != nil {
@@ -332,11 +385,7 @@ func bootstrapContent(db *gorm.DB) error {
 	}
 
 	regions := []models.Region{
-		{Name: "Africa", Slug: "africa"},
 		{Name: "Asia", Slug: "asia"},
-		{Name: "Europe", Slug: "europe"},
-		{Name: "Latin America", Slug: "latin-america"},
-		{Name: "North America", Slug: "north-america"},
 	}
 	for i := range regions {
 		if err := db.Unscoped().Where("slug = ?", regions[i].Slug).FirstOrCreate(&regions[i]).Error; err != nil {
@@ -344,16 +393,169 @@ func bootstrapContent(db *gorm.DB) error {
 		}
 	}
 
+	timePtr := func(y int, m time.Month, d int) *time.Time {
+		t := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+		return &t
+	}
 	resources := []models.Resource{
-		{Title: "As Temperatures Climb, the Ocean Takes the Brunt", Slug: "ocean-warming-climate-change-impacts", ResourceType: "insights", Featured: true},
-		{Title: "What the Paris Agreement Was Built to Do — and Why It Still Matters", Slug: "paris-agreement-next-decade", ResourceType: "insights", Featured: true},
-		{Title: "When School's Out, Electric School Buses Can Help Keep the Power On", Slug: "electric-school-buses-vehicle-to-grid-technology", ResourceType: "insights", Featured: true},
-		{Title: "Budidaya Lembah Madu Mangrove - Solusi Ekonomi Biru Research, 30 Agustus 2026", Slug: "us-state-legislation-advanced-transmission-techn", ResourceType: "research"},
-		{Title: "Supporting Just Transitions in Climate-Vulnerable Developing Countries in the UNFCCC", Slug: "supporting-just-transitions-climate-vulnerable-developing-co", ResourceType: "research"},
-		{Title: "A New Energy Governance Structure Is Coming to Western U.S. Markets — Here's What to Know", Slug: "regional-organization-for-western-energy-expl", ResourceType: "technical_perspectives"},
+		{
+			Title:         "Budidaya Lembah Madu Mangrove - Solusi Ekonomi Biru Research",
+			Slug:          "budidaya-lembah-madu-mangrove",
+			ResourceType:  "research",
+			Featured:      true,
+			PublishedDate: timePtr(2026, time.August, 30),
+			TopicID:       resolveTopicSlug("buku"),
+		},
+		{
+			Title:         "Citizen Assembly: Transformasi Forum Multipihak di Brebes dan Gresik",
+			Slug:          "citizen-assembly-brebes-gresik",
+			ResourceType:  "insights",
+			Featured:      true,
+			PublishedDate: timePtr(2026, time.August, 15),
+			TopicID:       resolveTopicSlug("climate"),
+		},
+		{
+			Title:         "Peta Demam Berdarah: Pendekatan Studi Kasus",
+			Slug:          "peta-demam-darah-studi-kasus",
+			ResourceType:  "research",
+			Featured:      true,
+			PublishedDate: timePtr(2026, time.August, 20),
+			TopicID:       resolveTopicSlug("health"),
+		},
 	}
 	for i := range resources {
 		if err := db.Unscoped().Where("slug = ?", resources[i].Slug).FirstOrCreate(&resources[i]).Error; err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// bootstrapSettings seeds the site_settings key/value store (mirrors
+// migrations/002_cki_content.sql): every piece of landing-page copy and
+// navigation that has no natural table. Values are JSON documents; the
+// public /api/site bundle embeds them verbatim, so the frontend can consume
+// any shape without schema changes. Idempotent: existing keys are skipped,
+// so admin/DBA edits are never overwritten on restart.
+func bootstrapSettings(db *gorm.DB) error {
+	link := func(label, href string) map[string]any {
+		return map[string]any{"label": label, "href": href}
+	}
+	settings := map[string]any{
+		"site": map[string]any{
+			"name":           "CKI",
+			"fullName":       "Center for Knowledge Indonesia",
+			"tagline":        "Center for Knowledge Indonesia",
+			"heroIntro":      "Building Knowledge Sector",
+			"heroTitleStart": "Membangun ",
+			"heroTitleLink":  "Sektor Pengetahuan",
+			"heroTitleEnd":   " yang berdampak untuk Lingkungan Hidup dan Kesehatan Publik",
+			"heroImage":      "/wri/java-map.svg",
+			"heroImageAlt":   "Peta Pulau Jawa dengan batas provinsi dan wilayah program CKI",
+			"copyright":      "Center For Knowledge Indonesia",
+		},
+		"nav.primary": []map[string]any{
+			link("Research", "/research"),
+			link("Data", "/data"),
+			link("Insights", "/insights"),
+		},
+		"nav.secondary": []map[string]any{
+			link("Our Approach", "/our-approach"),
+			link("Our Work", "/our-work"),
+		},
+		"nav.donate": link("Donate", "https://giving.CKI.org/campaign/694046/donate"),
+		"nav.quick": []map[string]any{
+			link("News", "/news"),
+			link("Resource Library", "/resources"),
+			link("Experts", "/about/experts-staff"),
+			link("Events", "/events"),
+			link("Careers", "/careers"),
+			{"label": "Donate", "href": "/donate", "button": true},
+		},
+		"nav.filter_topics": []map[string]any{
+			link("Climate", "/content-filter/53"),
+			link("Cities", "/content-filter/226"),
+			link("Energy", "/content-filter/222"),
+			link("Food", "/content-filter/4422"),
+			link("Forests", "/content-filter/73"),
+			link("Freshwater", "/content-filter/56"),
+			link("Ocean", "/content-filter/18861"),
+			link("Business", "/content-filter/74"),
+			link("Economics", "/content-filter/10510"),
+			link("Finance", "/content-filter/9640"),
+			link("Equity & Governance", "/content-filter/227"),
+		},
+		"home.hero_insights": []map[string]any{
+			{"url": "/insights/super-el-nino-impacts-explained"},
+			{"url": "/insights/growing-water-risks-food-crops"},
+		},
+		"home.what_we_do":     "Pengetahuan hanya berarti bila membawa perubahan. CKI hadir untuk menjembatani riset, data, dan kerja lapangan menjadi kebijakan dan aksi nyata—bersama pemerintah daerah, organisasi masyarakat sipil, akademisi, dan komunitas di berbagai wilayah Indonesia. Kami bekerja lintas isu, dari ketahanan lingkungan hingga kesehatan masyarakat, dengan satu prinsip yang sama: pengetahuan harus berpihak pada yang paling terdampak.",
+		"home.projects_intro": "CKI bekerja bersama beragam pemangku kepentingan—universitas, pemerintah daerah, organisasi masyarakat sipil, dan komunitas—untuk membangun jalan menuju tata kelola pengetahuan yang inklusif, berkeadilan, dan berdampak nyata bagi lingkungan serta kesehatan, sesuai konteks lokal masing-masing wilayah. Kenali lebih jauh 6 program dan inisiatif kami.",
+		"home.global_reach": map[string]any{
+			"title":    "Wilayah Kerja",
+			"intro":    "Meski tim CKI masih kecil, kami memilih untuk memusatkan kerja pada wilayah dengan potensi dampak terbesar. Wilayah fokus kami adalah rumah bagi kelompok masyarakat paling rentan, menyimpan ekosistem pesisir yang vital, sekaligus berada di titik temu antara pertumbuhan industri dan risiko lingkungan yang akan terus meningkat dalam beberapa tahun mendatang. Saat ini kami menjalankan program di Kabupaten Brebes, Kota Semarang, dan Kabupaten Gresik—tiga wilayah di pesisir utara Jawa yang mewakili tantangan iklim, keadilan sosial, dan tata kelola lingkungan yang saling berkaitan. Kami bekerja bersama universitas, pemerintah daerah, dan organisasi masyarakat sipil di setiap wilayah untuk memastikan setiap program berakar pada konteks setempat.",
+			"mapImage": "/wri/java-map.svg",
+			"mapAlt":   "Peta Pulau Jawa dengan batas provinsi dan wilayah program CKI",
+		},
+		"home.how_you_can_help": map[string]any{
+			"title":         "",
+			"description":   "",
+			"cta":           "Donate",
+			"ctaHref":       "https://giving.wri.org/give/406206/#!/donation/checkout?c_src=webite&c_src2=footer-link",
+			"secondary":     "Ways to Give",
+			"secondaryHref": "/support",
+		},
+		"home.stay_informed": map[string]any{
+			"title":  "Stay Informed",
+			"submit": "Submit",
+		},
+		"footer": map[string]any{
+			"main": []map[string]any{
+				link("Research", "/research"),
+				link("Data", "/data"),
+				link("Initiatives", "/initiatives"),
+				link("Insights", "/insights"),
+			},
+			"ourWork": link("Our Work", "/our-work"),
+			"regions": []map[string]any{
+				link("Asia", "/asia"),
+			},
+			"topics": []map[string]any{
+				link("Cities", "/cities"),
+				link("Climate", "/climate"),
+				link("Energy", "/energy"),
+				link("Food", "/food"),
+				link("Forests", "/forests"),
+				link("Freshwater", "/freshwater"),
+				link("Ocean", "/ocean"),
+			},
+			"centers": []map[string]any{
+				link("Economics", "/economics"),
+				link("Equity", "/content-filter/227"),
+				link("Finance", "/finance"),
+			},
+			"offices": []map[string]any{
+				link("CKI Indonesia", "/asia/CKI-indonesia"),
+			},
+			"additional": []map[string]any{
+				{"label": "Accessibility", "href": "/accessibility", "cookie": false},
+			},
+		},
+	}
+	for key, value := range settings {
+		var existing models.SiteSetting
+		err := db.Where("key = ?", key).First(&existing).Error
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		raw, err := json.Marshal(value)
+		if err != nil {
+			return err
+		}
+		if err := db.Create(&models.SiteSetting{Key: key, Value: string(raw)}).Error; err != nil {
 			return err
 		}
 	}

@@ -13,6 +13,7 @@ import type {
   Region,
   Resource,
   Role,
+  SiteBundle,
   Topic,
   User,
 } from "./types"
@@ -174,6 +175,11 @@ export const rolesApi = {
     apiRequest<{ deleted: number }>(`/api/roles/${id}`, {
       method: "DELETE",
     }),
+}
+
+// ─── Public site bundle (landing page content from the database) ────────────
+export const siteApi = {
+  get: () => apiRequest<SiteBundle>("/api/site"),
 }
 
 // ─── Dashboard ─────────────────────────────────────────────────────────────────

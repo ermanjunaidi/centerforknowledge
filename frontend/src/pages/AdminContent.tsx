@@ -39,6 +39,7 @@ import type {
   Resource,
   ResourceType,
   Topic,
+  TopicDisplay,
 } from "@/lib/types"
 import { useAuth } from "@/context/AuthContext"
 
@@ -57,6 +58,8 @@ const RESOURCE_TYPES: ResourceType[] = [
   "research",
   "technical_perspectives",
 ]
+
+const TOPIC_DISPLAYS: TopicDisplay[] = ["tile", "link", "hidden"]
 
 function fmtDate(input: string | null | undefined): string {
   if (!input) return ""
@@ -361,8 +364,10 @@ function ContentTable({
         <TableRow>
           <TableHead>Name</TableHead>
           {tab === "topics" && <TableHead>Slug</TableHead>}
+          {tab === "topics" && <TableHead>Display</TableHead>}
           {tab === "topics" && <TableHead>Color</TableHead>}
           {tab === "initiatives" && <TableHead>Slug</TableHead>}
+          {tab === "initiatives" && <TableHead>Part of</TableHead>}
           {tab === "resources" && <TableHead>Type</TableHead>}
           {tab === "resources" && <TableHead>Topic</TableHead>}
           {tab === "resources" && <TableHead>Featured</TableHead>}
@@ -384,6 +389,9 @@ function ContentTable({
                   {item.slug}
                 </TableCell>
                 <TableCell>
+                  <Badge variant="secondary">{(item as Topic).display}</Badge>
+                </TableCell>
+                <TableCell>
                   <span
                     className="inline-block h-4 w-4 rounded-full border"
                     style={{ backgroundColor: (item as Topic).color }}
@@ -392,9 +400,14 @@ function ContentTable({
               </>
             )}
             {tab === "initiatives" && (
-              <TableCell className="text-muted-foreground">
-                {item.slug}
-              </TableCell>
+              <>
+                <TableCell className="text-muted-foreground">
+                  {item.slug}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {(item as Initiative).topic?.name ?? "—"}
+                </TableCell>
+              </>
             )}
             {tab === "resources" && (
               <>
@@ -479,6 +492,8 @@ function ContentFormModal({
   const [url, setUrl] = useState("")
   const [color, setColor] = useState("#0094f0")
   const [image, setImage] = useState("")
+  const [alt, setAlt] = useState("")
+  const [display, setDisplay] = useState<TopicDisplay>("tile")
   const [sortOrder, setSortOrder] = useState(0)
   const [resourceType, setResourceType] = useState<ResourceType>("insights")
   const [summary, setSummary] = useState("")
@@ -501,6 +516,8 @@ function ContentFormModal({
     setUrl(i.url ?? "")
     setColor(t.color ?? "#0094f0")
     setImage(t.image ?? "")
+    setAlt((item as Topic & Initiative).alt ?? "")
+    setDisplay((item as Topic).display ?? "tile")
     setSortOrder(t.sort_order ?? 0)
     setResourceType(r.resource_type ?? "insights")
     setSummary(r.summary ?? "")
@@ -524,6 +541,8 @@ function ContentFormModal({
             description,
             color,
             image,
+            alt,
+            display,
             sort_order: Number(sortOrder) || 0,
           }
           if (mode === "create") await topicsApi.create(payload)
@@ -536,6 +555,9 @@ function ContentFormModal({
             slug: finalSlug ?? undefined,
             tagline,
             url,
+            image,
+            alt,
+            topic_id: topicID ? Number(topicID) : 0,
           }
           if (mode === "create") await initiativesApi.create(payload)
           else if (item) await initiativesApi.update(item.id, payload)
@@ -669,6 +691,15 @@ function ContentFormModal({
               placeholder="Short focus-area description"
             />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="content-alt">Image alt text</Label>
+            <Input
+              id="content-alt"
+              value={alt}
+              onChange={(e) => setAlt(e.target.value)}
+              placeholder="Accessibility description of the tile image"
+            />
+          </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="content-color">Color</Label>
@@ -698,6 +729,25 @@ function ContentFormModal({
               />
             </div>
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="content-display">Display</Label>
+            <select
+              id="content-display"
+              value={display}
+              onChange={(e) => setDisplay(e.target.value as TopicDisplay)}
+              className="flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              {TOPIC_DISPLAYS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">
+              tile = image card on the landing grid, link = Other Topics row,
+              hidden = reference/tag only.
+            </p>
+          </div>
         </>
       )}
 
@@ -705,11 +755,13 @@ function ContentFormModal({
         <>
           <div className="space-y-2">
             <Label htmlFor="content-tagline">Tagline</Label>
-            <Input
+            <textarea
               id="content-tagline"
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
               placeholder="One-line program summary"
+              rows={4}
+              className="flex w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             />
           </div>
           <div className="space-y-2">
@@ -720,6 +772,42 @@ function ContentFormModal({
               onChange={(e) => setUrl(e.target.value)}
               placeholder="/initiatives/global-nature-watch"
             />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="content-init-image">Image path</Label>
+              <Input
+                id="content-init-image"
+                value={image}
+                onChange={(e) => setImage(e.target.value)}
+                placeholder="/wri/project-raga.jpg"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="content-init-alt">Image alt text</Label>
+              <Input
+                id="content-init-alt"
+                value={alt}
+                onChange={(e) => setAlt(e.target.value)}
+                placeholder="Description of the project image"
+              />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="content-init-topic">Part of (topic)</Label>
+            <select
+              id="content-init-topic"
+              value={topicID}
+              onChange={(e) => setTopicID(e.target.value)}
+              className="flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <option value="">— none —</option>
+              {topics.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
           </div>
         </>
       )}

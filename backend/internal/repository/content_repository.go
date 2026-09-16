@@ -95,7 +95,7 @@ func (r *ContentRepository) CountTopics() (int64, error) {
 // ListInitiatives returns every initiative ordered by title.
 func (r *ContentRepository) ListInitiatives() ([]models.Initiative, error) {
 	var initiatives []models.Initiative
-	err := r.db.Order("title ASC").Find(&initiatives).Error
+	err := r.db.Preload("Topic").Order("id ASC").Find(&initiatives).Error
 	return initiatives, err
 }
 
