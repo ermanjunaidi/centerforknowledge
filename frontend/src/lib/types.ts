@@ -171,6 +171,16 @@ export interface SiteBundle {
   regions: Region[]
 }
 
+// ─── Media (uploaded images stored as blobs in the database) ────────────────
+
+export interface MediaUploadResponse {
+  id: number
+  filename: string
+  url: string
+  content_type: string
+  size: number
+}
+
 // ─── Dashboard summary ───────────────────────────────────────────────────────
 
 export interface DashboardActivityItem {

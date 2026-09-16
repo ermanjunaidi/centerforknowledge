@@ -132,18 +132,6 @@ export default function LoginPage() {
               </Link>
             </p>
           </form>
-
-          <div className="mt-6 rounded-lg bg-muted p-3">
-            <p className="text-xs font-medium text-muted-foreground mb-2">
-              Demo credentials:
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Admin: admin@example.com / admin123
-            </p>
-            <p className="text-xs text-muted-foreground">
-              User: user@example.com / user123
-            </p>
-          </div>
         </CardContent>
       </Card>
     </div>

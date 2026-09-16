@@ -6,9 +6,9 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"
 
-	"backend/pkg/middleware"
 	"backend/internal/repository"
 	"backend/internal/service"
+	"backend/pkg/middleware"
 )
 
 // AuthHandler handles HTTP requests for authentication.
@@ -107,4 +107,39 @@ func (h *AuthHandler) Me(c *fiber.Ctx) error {
 		})
 	}
 	return c.JSON(user)
+}
+
+// ChangePasswordInput is the POST /api/auth/change-password body. The
+// acting user always comes from the JWT — there is deliberately no user
+// id field so callers cannot target someone else's account.
+type ChangePasswordInput struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+// ChangePassword lets any authenticated user rotate their own password.
+func (h *AuthHandler) ChangePassword(c *fiber.Ctx) error {
+	uid, ok := middleware.ActorUserID(c)
+	if !ok {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "missing actor id",
+		})
+	}
+	var input ChangePasswordInput
+	if err := c.BodyParser(&input); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "Invalid request body",
+		})
+	}
+	if input.CurrentPassword == "" || input.NewPassword == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "current_password and new_password are required",
+		})
+	}
+	if err := h.authService.ChangePassword(uid, input.CurrentPassword, input.NewPassword); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": err.Error(),
+		})
+	}
+	return c.JSON(fiber.Map{"message": "password updated"})
 }

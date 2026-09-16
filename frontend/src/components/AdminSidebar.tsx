@@ -11,10 +11,12 @@ import {
   BarChart3,
   Shield,
   BookOpen,
+  KeyRound,
 } from "lucide-react"
 import logocki from "@/assets/logocki.jpeg"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
+import ChangePasswordModal from "./ChangePasswordModal"
 
 interface NavItem {
   icon: typeof LayoutDashboard
@@ -39,6 +41,7 @@ export default function AdminSidebar() {
   const { logout, user, hasPermission } = useAuth()
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
+  const [showChangePassword, setShowChangePassword] = useState(false)
 
   const handleLogout = () => {
     logout()
@@ -122,6 +125,20 @@ export default function AdminSidebar() {
           )}
         </button>
 
+        {/* Change own password — JWT-only action, available to any
+            signed-in user regardless of permissions. */}
+        <Button
+          variant="ghost"
+          className={cn(
+            "w-full justify-start text-muted-foreground",
+            collapsed && "justify-center"
+          )}
+          onClick={() => setShowChangePassword(true)}
+        >
+          <KeyRound className="h-4 w-4 shrink-0" />
+          {!collapsed && <span className="ml-3">Change password</span>}
+        </Button>
+
         {/* Logout */}
         <Button
           variant="ghost"
@@ -135,6 +152,10 @@ export default function AdminSidebar() {
           {!collapsed && <span className="ml-3">Logout</span>}
         </Button>
       </div>
+
+      {showChangePassword && (
+        <ChangePasswordModal onClose={() => setShowChangePassword(false)} />
+      )}
     </aside>
   )
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"strings"
@@ -17,6 +18,7 @@ import (
 
 	"backend/config"
 	"backend/internal/handlers"
+	"backend/internal/mediaassets"
 	"backend/internal/models"
 	"backend/internal/repository"
 	"backend/internal/routes"
@@ -96,6 +98,7 @@ func main() {
 		&models.Resource{},
 		&models.Region{},
 		&models.SiteSetting{},
+		&models.Media{},
 	); err != nil {
 		log.Fatalf("Failed to migrate database: %v", err)
 	}
@@ -106,6 +109,7 @@ func main() {
 	permissionRepo := repository.NewPermissionRepository(db)
 	contentRepo := repository.NewContentRepository(db)
 	settingRepo := repository.NewSettingRepository(db)
+	mediaRepo := repository.NewMediaRepository(db)
 
 	if err := bootstrapRBAC(permissionRepo, roleRepo); err != nil {
 		log.Fatalf("Failed to bootstrap RBAC: %v", err)
@@ -120,6 +124,10 @@ func main() {
 
 	if err := bootstrapSettings(db); err != nil {
 		log.Printf("[warn] Failed to bootstrap site settings seed (continuing): %v", err)
+	}
+
+	if err := bootstrapMedia(db, mediaRepo); err != nil {
+		log.Printf("[warn] Failed to bootstrap media seed (continuing): %v", err)
 	}
 
 	// Seed default users di SEMUA environment (bukan hanya development).
@@ -143,11 +151,15 @@ func main() {
 	contentHandler := handlers.NewContentHandler(contentService)
 	dashboardHandler := handlers.NewDashboardHandler(userRepo, roleRepo, permissionRepo, contentRepo)
 	siteHandler := handlers.NewSiteHandler(settingRepo, contentRepo)
+	mediaHandler := handlers.NewMediaHandler(mediaRepo)
 
 	// ─── Fiber App ─────────────────────────────────────────────────────────────
 	app := fiber.New(fiber.Config{
 		AppName:      "MasterApp API",
 		ServerHeader: "MasterApp",
+		// Default 4 MiB is too small for the 10 MB image upload budget
+		// enforced in MediaHandler.
+		BodyLimit: 10 << 20,
 	})
 
 	app.Use(recover.New())
@@ -198,7 +210,7 @@ func main() {
 		})
 	})
 
-	routes.SetupRoutes(app, authHandler, userHandler, roleHandler, contentHandler, dashboardHandler, siteHandler, env.JWTSecret)
+	routes.SetupRoutes(app, authHandler, userHandler, roleHandler, contentHandler, dashboardHandler, siteHandler, mediaHandler, env.JWTSecret)
 
 	addr := fmt.Sprintf(":%s", env.AppPort)
 	log.Printf("[server] Starting on %s (env=%s)", addr, env.AppEnv)
@@ -314,9 +326,9 @@ func bootstrapContent(db *gorm.DB) error {
 	// Seed order matters: topics must exist before resolveTopicSlug is used
 	// to link initiatives and resources.
 	topics := []models.Topic{
-		{Name: "Kesehatan Publik", Slug: "kesehatan-publik", Color: "#cde3c4", Image: "/wri/topic-kesehatan.jpg", Alt: "Children biking in line on streets of Calle Colombia.", Display: "tile", SortOrder: 1},
-		{Name: "Climate", Slug: "climate", Color: "#fbe8be", Image: "/wri/topic-climate.jpg", Alt: "climate-flooding-city-bike", Display: "tile", SortOrder: 2},
-		{Name: "Ruang Publik", Slug: "ruang-publik", Color: "#cde3c4", Image: "/wri/topic-ruang-publik.jpg", Alt: "Cycle rickshaw walking in Keoladeo Ghana National Park in Bharatpur, India", Display: "tile", SortOrder: 3},
+		{Name: "Kesehatan Publik", Slug: "kesehatan-publik", Color: "#cde3c4", Image: "/api/media/topic-kesehatan.jpg", Alt: "Children biking in line on streets of Calle Colombia.", Display: "tile", SortOrder: 1},
+		{Name: "Climate", Slug: "climate", Color: "#fbe8be", Image: "/api/media/topic-climate.jpg", Alt: "climate-flooding-city-bike", Display: "tile", SortOrder: 2},
+		{Name: "Ruang Publik", Slug: "ruang-publik", Color: "#cde3c4", Image: "/api/media/topic-ruang-publik.jpg", Alt: "Cycle rickshaw walking in Keoladeo Ghana National Park in Bharatpur, India", Display: "tile", SortOrder: 3},
 		{Name: "Business", Slug: "business", Display: "link", SortOrder: 4},
 		{Name: "Economics", Slug: "economics", Display: "link", SortOrder: 5},
 		{Name: "Finance", Slug: "finance", Display: "link", SortOrder: 6},
@@ -346,7 +358,7 @@ func bootstrapContent(db *gorm.DB) error {
 			Slug:    "kolaborasi-universitas",
 			Tagline: "Kami membangun kemitraan riset jangka panjang dengan perguruan tinggi untuk menjawab persoalan nyata di lapangan—dari kesetaraan akses layanan dasar, konservasi mangrove, hingga pengendalian malaria. Bersama Universitas Diponegoro, riset tidak berhenti di jurnal, tapi menjadi dasar kebijakan dan aksi bersama masyarakat. Program: EQUITY, RKU Madu Mangrove, RKU Malaria",
 			URL:     "/initiatives/global-nature-watch",
-			Image:   "/wri/project-universitas.jpg",
+			Image:   "/api/media/project-universitas.jpg",
 			Alt:     "Fork in the road",
 			TopicID: resolveTopicSlug("forests"),
 		},
@@ -355,7 +367,7 @@ func bootstrapContent(db *gorm.DB) error {
 			Slug:    "raga",
 			Tagline: "RAGA (Ruang Aman untuk Gerakan Advokasi) membangun ruang aman digital bagi pembela hak asasi manusia perempuan di Jawa Tengah dan Jogjakarta. Program ini memperkuat kapasitas keamanan digital agar suara pembela HAM tetap hadir tanpa rasa takut. Wilayah: Semarang, Mitra: LRC-KJHAM",
 			URL:     "/initiatives/urbanshift",
-			Image:   "/wri/project-raga.jpg",
+			Image:   "/api/media/project-raga.jpg",
 			Alt:     "early in the morning in the best light in Havana",
 			TopicID: resolveTopicSlug("cities"),
 		},
@@ -364,7 +376,7 @@ func bootstrapContent(db *gorm.DB) error {
 			Slug:    "pantau-bareng-jiipe",
 			Tagline: "Bersama warga Desa Manyarejo, Gresik, kami membangun sistem pemantauan lingkungan berbasis warga (citizen science) di sekitar kawasan industri smelter tembaga JIIPE. Data yang dikumpulkan menjadi dasar forum advokasi warga, GIRI, untuk mendorong akuntabilitas lingkungan dan kesehatan. Wilayah: Gresik, Konsorsium: PATTIRO Gresik, CKI",
 			URL:     "/initiatives/ndc-partnership",
-			Image:   "/wri/project-jiipe.jpg",
+			Image:   "/api/media/project-jiipe.jpg",
 			Alt:     "Man in rural landscape looking at solar panel",
 			TopicID: resolveTopicSlug("climate"),
 		},
@@ -373,7 +385,7 @@ func bootstrapContent(db *gorm.DB) error {
 			Slug:    "climate-citizen-assembly",
 			Tagline: "Melalui Musyawarah Warga Brebes, kami menghadirkan model demokrasi partisipatif untuk merumuskan solusi iklim dan pertanian regeneratif bersama 60 warga—mayoritas kelompok rentan dan generasi muda. Sebuah ruang di mana warga, bukan hanya pemerintah, ikut menentukan arah kebijakan. Wilayah: Brebes, Pendanaan: People Powered",
 			URL:     "/initiatives/partnership-green-growth-and-global-goals-p4g",
-			Image:   "/wri/project-assembly.jpg",
+			Image:   "/api/media/project-assembly.jpg",
 			Alt:     "Woman and man installing a solar panel",
 			TopicID: resolveTopicSlug("finance"),
 		},
@@ -450,7 +462,7 @@ func bootstrapSettings(db *gorm.DB) error {
 			"heroTitleStart": "Membangun ",
 			"heroTitleLink":  "Sektor Pengetahuan",
 			"heroTitleEnd":   " yang berdampak untuk Lingkungan Hidup dan Kesehatan Publik",
-			"heroImage":      "/wri/java-map.svg",
+			"heroImage":      "/api/media/java-map.svg",
 			"heroImageAlt":   "Peta Pulau Jawa dengan batas provinsi dan wilayah program CKI",
 			"copyright":      "Center For Knowledge Indonesia",
 		},
@@ -494,7 +506,7 @@ func bootstrapSettings(db *gorm.DB) error {
 		"home.global_reach": map[string]any{
 			"title":    "Wilayah Kerja",
 			"intro":    "Meski tim CKI masih kecil, kami memilih untuk memusatkan kerja pada wilayah dengan potensi dampak terbesar. Wilayah fokus kami adalah rumah bagi kelompok masyarakat paling rentan, menyimpan ekosistem pesisir yang vital, sekaligus berada di titik temu antara pertumbuhan industri dan risiko lingkungan yang akan terus meningkat dalam beberapa tahun mendatang. Saat ini kami menjalankan program di Kabupaten Brebes, Kota Semarang, dan Kabupaten Gresik—tiga wilayah di pesisir utara Jawa yang mewakili tantangan iklim, keadilan sosial, dan tata kelola lingkungan yang saling berkaitan. Kami bekerja bersama universitas, pemerintah daerah, dan organisasi masyarakat sipil di setiap wilayah untuk memastikan setiap program berakar pada konteks setempat.",
-			"mapImage": "/wri/java-map.svg",
+			"mapImage": "/api/media/java-map.svg",
 			"mapAlt":   "Peta Pulau Jawa dengan batas provinsi dan wilayah program CKI",
 		},
 		"home.how_you_can_help": map[string]any{
@@ -558,6 +570,56 @@ func bootstrapSettings(db *gorm.DB) error {
 		if err := db.Create(&models.SiteSetting{Key: key, Value: string(raw)}).Error; err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// bootstrapMedia seeds the media blob table from the go:embed asset set
+// (the images that used to live in frontend/public/wri). Mirrors the
+// idempotent pattern of bootstrapContent: only filenames missing from the
+// table are inserted, so re-starts never clobber uploads or edits.
+func bootstrapMedia(db *gorm.DB, mediaRepo *repository.MediaRepository) error {
+	seedExts := map[string]string{
+		".jpg":  "image/jpeg",
+		".png":  "image/png",
+		".gif":  "image/gif",
+		".webp": "image/webp",
+		".svg":  "image/svg+xml",
+	}
+	entries, err := fs.ReadDir(mediaassets.Files, "files")
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		mime, ok := seedExts[strings.ToLower(name[strings.LastIndex(name, "."):])]
+		if !ok {
+			continue
+		}
+		exists, err := mediaRepo.Exists(name)
+		if err != nil {
+			return err
+		}
+		if exists {
+			continue
+		}
+		data, err := mediaassets.Files.ReadFile("files/" + name)
+		if err != nil {
+			return err
+		}
+		media := &models.Media{
+			Filename:    name,
+			ContentType: mime,
+			Size:        int64(len(data)),
+			Data:        data,
+		}
+		if err := mediaRepo.Create(media); err != nil {
+			return err
+		}
+		log.Printf("[seed] media asset imported into database: %s (%d bytes)", name, len(data))
 	}
 	return nil
 }

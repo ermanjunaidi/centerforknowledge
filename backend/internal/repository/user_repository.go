@@ -134,6 +134,14 @@ func (r *UserRepository) UpdateWithRoles(user *models.User, roleIDs []uint) erro
 	})
 }
 
+// UpdatePassword changes only the password column of an existing user —
+// used by self-service change-password so the M2M role bindings are not
+// touched (UpdateWithRoles would replace them from the passed slice).
+func (r *UserRepository) UpdatePassword(id uint, hashedPassword string) error {
+	return r.db.Model(&models.User{}).Where("id = ?", id).
+		Update("password", hashedPassword).Error
+}
+
 // Delete soft-deletes the user by ID. The user_roles pivot rows are
 // pruned automatically by gorm.DeletedAt + association replace semantics
 // during Delete via the Registered foreign-key constraint, but to keep

@@ -9,6 +9,7 @@ import type {
   ApiErrorBody,
   DashboardSummary,
   Initiative,
+  MediaUploadResponse,
   Permission,
   Region,
   Resource,
@@ -112,6 +113,52 @@ export const authApi = {
       body: JSON.stringify({ name, email, password }),
     }),
   me: () => apiRequest<User>("/api/auth/me"),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    apiRequest<{ message: string }>("/api/auth/change-password", {
+      method: "POST",
+      body: JSON.stringify({
+        current_password: currentPassword,
+        new_password: newPassword,
+      }),
+    }),
+}
+
+// ─── Media (image uploads, stored as blobs in the database) ─────────────────
+// upload() cannot ride apiRequest: that helper forces Content-Type
+// application/json, which would break the multipart boundary. fetch sets
+// the correct `multipart/form-data; boundary=…` only when the header is
+// absent, so we build the request here with just the Authorization header.
+export const mediaApi = {
+  upload: async (file: File): Promise<MediaUploadResponse> => {
+    const form = new FormData()
+    form.append("file", file)
+    const headers: Record<string, string> = {}
+    const token = tokenStore.get()
+    if (token) headers["Authorization"] = `Bearer ${token}`
+
+    const res = await fetch(`${API_URL}/api/media`, {
+      method: "POST",
+      headers,
+      body: form,
+    })
+    const text = await res.text()
+    let data: MediaUploadResponse | ApiErrorBody | null = null
+    if (text) {
+      try {
+        data = JSON.parse(text)
+      } catch {
+        data = null
+      }
+    }
+    if (!res.ok) {
+      const errBody = data as ApiErrorBody | null
+      throw new ApiError(
+        errBody?.error || errBody?.message || text || `Upload failed (${res.status})`,
+        res.status,
+      )
+    }
+    return data as MediaUploadResponse
+  },
 }
 
 // ─── Users ────────────────────────────────────────────────────────────────────

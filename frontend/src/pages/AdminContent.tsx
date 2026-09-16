@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/table"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { ModalShell } from "@/components/UserModal"
+import ImageField from "@/components/ImageField"
 import {
   ApiError,
   initiativesApi,
@@ -700,7 +701,7 @@ function ContentFormModal({
               placeholder="Accessibility description of the tile image"
             />
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="content-color">Color</Label>
               <Input
@@ -708,15 +709,6 @@ function ContentFormModal({
                 type="color"
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2 sm:col-span-1">
-              <Label htmlFor="content-image">Image path</Label>
-              <Input
-                id="content-image"
-                value={image}
-                onChange={(e) => setImage(e.target.value)}
-                placeholder="/wri/topic-cities.jpg"
               />
             </div>
             <div className="space-y-2">
@@ -729,6 +721,12 @@ function ContentFormModal({
               />
             </div>
           </div>
+          <ImageField
+            id="content-image"
+            label="Image"
+            value={image}
+            onChange={setImage}
+          />
           <div className="space-y-2">
             <Label htmlFor="content-display">Display</Label>
             <select
@@ -774,15 +772,12 @@ function ContentFormModal({
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="content-init-image">Image path</Label>
-              <Input
-                id="content-init-image"
-                value={image}
-                onChange={(e) => setImage(e.target.value)}
-                placeholder="/wri/project-raga.jpg"
-              />
-            </div>
+            <ImageField
+              id="content-init-image"
+              label="Image"
+              value={image}
+              onChange={setImage}
+            />
             <div className="space-y-2">
               <Label htmlFor="content-init-alt">Image alt text</Label>
               <Input

@@ -124,3 +124,31 @@ func (s *AuthService) Login(input *LoginInput) (*AuthResponse, error) {
 	}
 	return &AuthResponse{Token: token, User: user}, nil
 }
+
+// ChangePassword replaces the caller's own password after verifying the
+// current one. JWT-only endpoint (no permission required); the caller must
+// pass the id decoded from the token, never a client-supplied target user.
+// Existing sessions stay valid: the JWT is stateless and carries no token
+// version, so rotation does not force-logout other devices.
+func (s *AuthService) ChangePassword(userID uint, currentPassword, newPassword string) error {
+	if len(newPassword) < 6 {
+		return errors.New("new password must be at least 6 characters")
+	}
+	user, err := s.userRepo.FindByID(userID)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return errors.New("user not found")
+	}
+	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(currentPassword)); err != nil {
+		// Single generic message: do not leak whether the account exists
+		// or which field was wrong beyond what the JWT already proves.
+		return errors.New("current password is incorrect")
+	}
+	hashed, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return errors.New("failed to hash password")
+	}
+	return s.userRepo.UpdatePassword(user.ID, string(hashed))
+}

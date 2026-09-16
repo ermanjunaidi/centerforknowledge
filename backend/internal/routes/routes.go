@@ -19,6 +19,8 @@ import (
 //	/api/permissions      — `roles:read` (admin UI catalog)
 //	/api/content/*        — gated per-endpoint by `content:*` permissions
 //	/api/site             — public landing-page bundle (no auth)
+//	/api/media/:filename  — public image bytes (blob store); write/delete
+//	                        reuse `content:*` permissions
 func SetupRoutes(
 	app *fiber.App,
 	authHandler *handlers.AuthHandler,
@@ -27,6 +29,7 @@ func SetupRoutes(
 	contentHandler *handlers.ContentHandler,
 	dashboardHandler *handlers.DashboardHandler,
 	siteHandler *handlers.SiteHandler,
+	mediaHandler *handlers.MediaHandler,
 	jwtSecret string,
 ) {
 	api := app.Group("/api")
@@ -42,9 +45,23 @@ func SetupRoutes(
 	auth.Post("/register", authHandler.Register)
 	auth.Post("/login", authHandler.Login)
 
-	// Protected auth endpoints (me). JWT required.
+	// Protected auth endpoints (me, change-password). JWT required.
+	// change-password intentionally has NO RequirePermission: any
+	// authenticated user may rotate their own password (actor id comes
+	// from the token, never the body).
 	authProtected := auth.Group("", middleware.RequireAuth(resolver))
 	authProtected.Get("/me", authHandler.Me)
+	authProtected.Post("/change-password", authHandler.ChangePassword)
+
+	// ─── Media (image blob store) ────────────────────────────────────
+	// GET is public: landing-page <img> tags cannot send an Authorization
+	// header. Upload/delete ride the same content:* permissions as the
+	// catalog forms that reference the images.
+	media := api.Group("/media")
+	media.Get("/:filename", mediaHandler.Serve)
+	mediaWrite := media.Group("", middleware.RequireAuth(resolver))
+	mediaWrite.Post("/", middleware.RequirePermission("content:write"), mediaHandler.Upload)
+	mediaWrite.Delete("/:id", middleware.RequirePermission("content:delete"), mediaHandler.Delete)
 
 	// ─── Dashboard (admin-only, dashboard:read) ──────────────────────
 	dash := api.Group("/dashboard", middleware.RequireAuth(resolver))
