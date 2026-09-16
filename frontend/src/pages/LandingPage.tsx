@@ -1,6 +1,8 @@
 import { useState } from "react"
+import { Link } from "react-router"
 import { Menu, Search, X } from "lucide-react"
 import logocki from "@/assets/logocki.jpeg"
+import { useAuth } from "@/context/AuthContext"
 import {
   ckiSite,
   ckiNav,
@@ -67,6 +69,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 export default function LandingPage() {
+  const { isAuthenticated } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
 
@@ -106,6 +109,29 @@ export default function LandingPage() {
             >
               <Search className="h-5 w-5" />
             </button>
+            {isAuthenticated ? (
+              <Link
+                to="/admin"
+                className="hidden rounded-sm border border-[#7c6d2a] px-4 py-2 text-sm font-bold text-[#7c6d2a] transition-colors hover:bg-[#7c6d2a] hover:text-white lg:inline-block"
+              >
+                Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="hidden text-sm font-bold text-[#7c6d2a] transition-colors hover:text-[#1a1a1a] lg:inline-block"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  className="hidden rounded-sm border border-[#bdbd45] bg-[#bdbd45]/10 px-4 py-2 text-sm font-bold text-[#7c6d2a] transition-colors hover:bg-[#bdbd45]/25 lg:inline-block"
+                >
+                  Get Started
+                </Link>
+              </>
+            )}
             <span className="hidden cursor-default rounded-sm bg-[#7c6d2a] px-4 py-2 text-sm font-bold text-white lg:inline-block">
               {ckiDonate.label}
             </span>
@@ -169,6 +195,34 @@ export default function LandingPage() {
                     {item.label}
                   </span>
                 ))}
+              </div>
+              <div className="flex gap-2 border-t border-[#e5e0d2] pt-3">
+                {isAuthenticated ? (
+                  <Link
+                    to="/admin"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex-1 rounded-sm bg-[#7c6d2a] px-4 py-2 text-center text-sm font-bold text-white"
+                  >
+                    Dashboard
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      to="/login"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex-1 rounded-sm border border-[#7c6d2a] px-4 py-2 text-center text-sm font-bold text-[#7c6d2a]"
+                    >
+                      Sign In
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={() => setMobileOpen(false)}
+                      className="flex-1 rounded-sm bg-[#7c6d2a] px-4 py-2 text-center text-sm font-bold text-white"
+                    >
+                      Get Started
+                    </Link>
+                  </>
+                )}
               </div>
             </div>
           </div>

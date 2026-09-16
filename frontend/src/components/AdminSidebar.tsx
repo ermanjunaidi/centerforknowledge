@@ -6,13 +6,13 @@ import {
   Users,
   Settings,
   LogOut,
-  Zap,
   ChevronLeft,
   ChevronRight,
   BarChart3,
   Shield,
   BookOpen,
 } from "lucide-react"
+import logocki from "@/assets/logocki.jpeg"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 
@@ -61,8 +61,8 @@ export default function AdminSidebar() {
             collapsed ? "justify-center" : ""
           )}
         >
-          <Zap className="h-6 w-6 shrink-0 text-primary" />
-          {!collapsed && <span className="text-lg">MasterApp</span>}
+          <img src={logocki} alt="CKI logo" className="h-7 w-auto shrink-0" />
+          {!collapsed && <span className="text-lg">CKI</span>}
         </Link>
       </div>
 

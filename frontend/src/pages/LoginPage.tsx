@@ -5,7 +5,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useAuth } from "@/context/AuthContext"
-import { Zap, Loader2, Eye, EyeOff } from "lucide-react"
+import { Loader2, Eye, EyeOff } from "lucide-react"
+import logocki from "@/assets/logocki.jpeg"
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -35,13 +36,20 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center bg-muted/30 px-4">
+    <div className="flex min-h-svh flex-col items-center justify-center bg-[#f4f0e4] px-4">
       <Link
         to="/"
-        className="flex items-center gap-2 font-bold text-xl mb-8 hover:opacity-80 transition-opacity"
+        className="mb-8 flex items-center gap-3 hover:opacity-80 transition-opacity"
       >
-        <Zap className="h-6 w-6 text-primary" />
-        <span>MasterApp</span>
+        <img src={logocki} alt="CKI" className="h-12 w-auto" />
+        <span className="flex flex-col leading-tight">
+          <span className="text-sm font-bold uppercase tracking-[0.08em] text-[#7c6d2a]">
+            Center of Knowledge
+          </span>
+          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8f8e6d]">
+            Indonesia
+          </span>
+        </span>
       </Link>
 
       <Card className="w-full max-w-sm">

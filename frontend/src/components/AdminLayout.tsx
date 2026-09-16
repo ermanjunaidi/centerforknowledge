@@ -2,7 +2,8 @@ import { Outlet } from "react-router"
 import AdminSidebar from "./AdminSidebar"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
-import { Menu, Zap } from "lucide-react"
+import { Menu } from "lucide-react"
+import logocki from "@/assets/logocki.jpeg"
 
 export default function AdminLayout() {
   return (
@@ -35,8 +36,8 @@ export default function AdminLayout() {
         {/* Mobile header */}
         <header className="md:hidden flex h-16 items-center justify-center border-b bg-card">
           <div className="flex items-center gap-2 font-bold">
-            <Zap className="h-5 w-5 text-primary" />
-            <span className="text-sm">MasterApp</span>
+            <img src={logocki} alt="CKI" className="h-6 w-auto" />
+            <span className="text-sm">CKI</span>
           </div>
         </header>
 

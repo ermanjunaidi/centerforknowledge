@@ -107,7 +107,10 @@ func main() {
 	}
 
 	if err := bootstrapContent(db); err != nil {
-		log.Fatalf("Failed to bootstrap content seed: %v", err)
+		// Seed data is non-critical: a failure must never take down auth or
+		// the admin API (this previously crash-looped the server on a
+		// soft-deleted seed slug colliding with the unique index).
+		log.Printf("[warn] Failed to bootstrap content seed (continuing): %v", err)
 	}
 
 	// Seed default users di SEMUA environment (bukan hanya development).
@@ -311,7 +314,7 @@ func bootstrapContent(db *gorm.DB) error {
 		{Name: "Equity & Governance", Slug: "equity-governance", Color: "#c9e1bd", Image: "/wri/topic-cities.jpg", SortOrder: 11},
 	}
 	for i := range topics {
-		if err := db.Where("slug = ?", topics[i].Slug).FirstOrCreate(&topics[i]).Error; err != nil {
+		if err := db.Unscoped().Where("slug = ?", topics[i].Slug).FirstOrCreate(&topics[i]).Error; err != nil {
 			return err
 		}
 	}
@@ -323,7 +326,7 @@ func bootstrapContent(db *gorm.DB) error {
 		{Title: "Partnering for Green Growth and the Global Goals 2030 (P4G)", Slug: "p4g", URL: "/initiatives/partnership-green-growth-and-global-goals-p4g", Tagline: "P4G helps early-stage climate businesses implementing solutions across food, water and energy systems to become investment ready."},
 	}
 	for i := range initiatives {
-		if err := db.Where("slug = ?", initiatives[i].Slug).FirstOrCreate(&initiatives[i]).Error; err != nil {
+		if err := db.Unscoped().Where("slug = ?", initiatives[i].Slug).FirstOrCreate(&initiatives[i]).Error; err != nil {
 			return err
 		}
 	}
@@ -336,7 +339,7 @@ func bootstrapContent(db *gorm.DB) error {
 		{Name: "North America", Slug: "north-america"},
 	}
 	for i := range regions {
-		if err := db.Where("slug = ?", regions[i].Slug).FirstOrCreate(&regions[i]).Error; err != nil {
+		if err := db.Unscoped().Where("slug = ?", regions[i].Slug).FirstOrCreate(&regions[i]).Error; err != nil {
 			return err
 		}
 	}
@@ -350,7 +353,7 @@ func bootstrapContent(db *gorm.DB) error {
 		{Title: "A New Energy Governance Structure Is Coming to Western U.S. Markets — Here's What to Know", Slug: "regional-organization-for-western-energy-expl", ResourceType: "technical_perspectives"},
 	}
 	for i := range resources {
-		if err := db.Where("slug = ?", resources[i].Slug).FirstOrCreate(&resources[i]).Error; err != nil {
+		if err := db.Unscoped().Where("slug = ?", resources[i].Slug).FirstOrCreate(&resources[i]).Error; err != nil {
 			return err
 		}
 	}
