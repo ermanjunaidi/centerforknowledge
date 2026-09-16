@@ -51,15 +51,15 @@ export function ModalShell({
   const widths = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl" }
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className={`w-full ${widths[size]}`}
+        className={`flex max-h-[calc(100dvh-2rem)] w-full ${widths[size]} flex-col`}
         onClick={(e) => e.stopPropagation()}
       >
-        <Card>
-          <CardHeader className="flex flex-row items-start justify-between gap-2">
+        <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <CardHeader className="flex shrink-0 flex-row items-start justify-between gap-2">
             <div>
               <CardTitle>{title}</CardTitle>
               {description && <CardDescription>{description}</CardDescription>}
@@ -73,14 +73,14 @@ export function ModalShell({
               <X className="h-4 w-4" />
             </Button>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {children}
-            {footer && (
-              <div className="flex items-center justify-end gap-2 pt-2 border-t">
-                {footer}
-              </div>
-            )}
+          <CardContent className="min-h-0 flex-1 overflow-y-auto">
+            <div className="space-y-4">{children}</div>
           </CardContent>
+          {footer && (
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t px-6 py-4">
+              {footer}
+            </div>
+          )}
         </Card>
       </div>
     </div>

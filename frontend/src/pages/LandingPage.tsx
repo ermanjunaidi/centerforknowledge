@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 import { Loader2, Menu, Search, X } from "lucide-react"
 import logocki from "@/assets/logocki.jpeg"
@@ -123,32 +123,41 @@ export default function LandingPage() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [bundle, setBundle] = useState<SiteBundle | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [reloadKey, setReloadKey] = useState(0)
+  const bundleRef = useRef<SiteBundle | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
+  const load = useCallback(() => {
     siteApi
       .get()
       .then((b) => {
-        if (!cancelled) setBundle(b)
+        bundleRef.current = b
+        setBundle(b)
       })
       .catch((e: unknown) => {
-        if (cancelled) return
-        setError(
-          e instanceof ApiError
-            ? `${e.message} (HTTP ${e.status})`
-            : "Gagal terhubung ke server konten.",
-        )
+        // Gagal refetch saat konten lama sudah tampil → biarkan konten lama,
+        // jangan ganti halaman dengan error.
+        if (!bundleRef.current) {
+          setError(
+            e instanceof ApiError
+              ? `${e.message} (HTTP ${e.status})`
+              : "Gagal terhubung ke server konten.",
+          )
+        }
       })
-    return () => {
-      cancelled = true
+  }, [])
+
+  useEffect(() => {
+    load()
+    // Konten yang baru diedit/ditambahkan lewat admin langsung tampil saat
+    // tab landing dibuka lagi (fallback kalau reload manual terlewat).
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load()
     }
-  }, [reloadKey])
+    document.addEventListener("visibilitychange", onVisible)
+    return () => document.removeEventListener("visibilitychange", onVisible)
+  }, [load])
 
   if (error) {
-    return (
-      <LandingError message={error} onRetry={() => { setError(null); setBundle(null); setReloadKey((k) => k + 1) }} />
-    )
+    return <LandingError message={error} onRetry={load} />
   }
   if (!bundle) {
     return <LandingSkeleton />
@@ -228,7 +237,7 @@ export default function LandingPage() {
             </span>
             <button
               type="button"
-              className="cursor-pointer lg:hidden"
+              className="cursor-pointer xl:hidden"
               onClick={() => setMobileOpen(!mobileOpen)}
               aria-label="Toggle menu"
             >
@@ -252,7 +261,7 @@ export default function LandingPage() {
         )}
 
         {mobileOpen && (
-          <div className="border-t border-[#e5e0d2] bg-white px-4 py-4 lg:hidden">
+          <div className="border-t border-[#e5e0d2] bg-white px-4 py-4 xl:hidden">
             <div className="flex cursor-default flex-col gap-3">
               {(settings["nav.primary"] ?? []).map((item) => (
                 <span
@@ -344,13 +353,16 @@ export default function LandingPage() {
           {tileTopics(bundle.topics ?? []).map((topic) => (
             <div
               key={topic.name}
-              className="relative flex h-52 flex-col justify-end overflow-hidden rounded-md"
+              className="relative flex h-52 flex-col justify-end overflow-hidden rounded-md bg-[#f4f0e4]"
             >
-              <img
-                src={topic.image}
-                alt={topic.alt}
-                className="absolute inset-0 h-full w-full object-cover"
-              />
+              {topic.image ? (
+                <img
+                  src={topic.image}
+                  alt={topic.alt}
+                  loading="lazy"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              ) : null}
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
               <span className="relative p-4 text-lg font-bold text-white">
                 {topic.name}
@@ -387,11 +399,20 @@ export default function LandingPage() {
                 className="flex flex-col overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-[#e5e0d2]"
               >
                 <div className="overflow-hidden">
-                  <img
-                    src={item.image}
-                    alt={item.alt}
-                    className="h-44 w-full object-cover sm:h-48"
-                  />
+                  {item.image ? (
+                    <img
+                      src={item.image}
+                      alt={item.alt}
+                      loading="lazy"
+                      className="h-44 w-full object-cover sm:h-48"
+                    />
+                  ) : (
+                    <div className="flex h-44 w-full items-center justify-center bg-[#f4f0e4] sm:h-48">
+                      <span className="text-2xl font-bold uppercase tracking-[0.2em] text-[#bdbd45]">
+                        CKI
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="text-lg font-bold leading-snug text-[#1a1a1a]">
@@ -446,9 +467,11 @@ export default function LandingPage() {
                 key={item.title}
                 className="flex flex-col rounded-lg bg-white p-5 shadow-sm ring-1 ring-[#e5e0d2]"
               >
-                <span className="text-xs font-bold uppercase tracking-wider text-[#7c6d2a]">
-                  {item.topic?.name ?? ""}
-                </span>
+                {item.topic?.name ? (
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#7c6d2a]">
+                    {item.topic.name}
+                  </span>
+                ) : null}
                 <h3 className="mt-3 flex-1 text-base font-bold leading-snug text-[#1a1a1a]">
                   {item.title}
                 </h3>

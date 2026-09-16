@@ -68,6 +68,14 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
         },
       },
+      // Docker (compose prod) bind-mounts ./frontend ke container: inotify
+      // events TIDAK menembus bind mount → tanpa polling, HMR/full-reload
+      // tidak terpicu saat file source berubah dari host dan browser tab
+      // menampilkan bundle lama (data baru dari DB "tidak tampil").
+      watch: {
+        usePolling: true,
+        interval: 300,
+      },
     },
   }
 })

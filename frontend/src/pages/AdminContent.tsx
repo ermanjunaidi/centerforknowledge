@@ -223,7 +223,7 @@ export default function AdminContent() {
         )}
       </div>
 
-      <div className="inline-flex rounded-lg border bg-muted/30 p-1 gap-1">
+      <div className="inline-flex flex-wrap rounded-lg border bg-muted/30 p-1 gap-1">
         {tabs.map((t) => (
           <button
             key={t.key}
@@ -249,18 +249,18 @@ export default function AdminContent() {
       )}
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3">
+        <CardHeader className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-base capitalize">{tab}</CardTitle>
             <CardDescription>
-              {tab === "topics" && "Focus areas (Cities, Climate, Energy, …)."}
+              {tab === "topics" && "Focus areas shown on the landing page (tile / link / hidden)."}
               {tab === "initiatives" && "Programs and coalitions."}
               {tab === "resources" &&
                 "Articles: insights, research, technical perspectives."}
               {tab === "regions" && "Regional offices."}
             </CardDescription>
           </div>
-          <div className="relative w-56 shrink-0">
+          <div className="relative w-full shrink-0 sm:w-56">
             <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
