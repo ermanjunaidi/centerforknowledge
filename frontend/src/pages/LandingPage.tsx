@@ -55,7 +55,9 @@ function Logo({ white = false, siteName }: { white?: boolean; siteName: string }
       <img
         src={logocki}
         alt={siteName}
-        className={white ? "h-10 w-auto rounded-sm bg-white p-1" : "h-9 w-auto"}
+        className={white
+          ? "h-20 w-auto rounded-sm bg-white p-1"
+          : "h-16 w-auto"}
       />
       <div className="flex flex-col items-start leading-tight text-left">
         <span
@@ -199,7 +201,7 @@ export default function LandingPage() {
 
       {/* ── Header ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 border-b border-[#e5e0d2] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-[76px] max-w-[1390px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-[96px] max-w-[1390px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Logo siteName={site.name} />
 
           <nav className="hidden cursor-default items-center gap-7 xl:flex">

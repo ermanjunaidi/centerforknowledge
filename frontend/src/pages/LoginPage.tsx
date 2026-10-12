@@ -52,7 +52,7 @@ export default function LoginPage() {
         to="/"
         className="mb-8 flex items-center gap-3 hover:opacity-80 transition-opacity"
       >
-        <img src={logocki} alt="CKI" className="h-12 w-auto" />
+        <img src={logocki} alt="CKI" className="h-16 w-auto" />
         <span className="flex flex-col leading-tight">
           <span className="text-sm font-bold uppercase tracking-[0.08em] text-[#7c6d2a]">
             Center of Knowledge

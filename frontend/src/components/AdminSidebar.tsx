@@ -64,7 +64,7 @@ export default function AdminSidebar() {
             collapsed ? "justify-center" : ""
           )}
         >
-          <img src={logocki} alt="CKI logo" className="h-7 w-auto shrink-0" />
+          <img src={logocki} alt="CKI logo" className="h-10 w-auto shrink-0" />
           {!collapsed && <span className="text-lg">CKI</span>}
         </Link>
       </div>

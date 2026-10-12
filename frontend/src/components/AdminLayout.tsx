@@ -36,7 +36,7 @@ export default function AdminLayout() {
         {/* Mobile header */}
         <header className="md:hidden flex h-16 items-center justify-center border-b bg-card">
           <div className="flex items-center gap-2 font-bold">
-            <img src={logocki} alt="CKI" className="h-6 w-auto" />
+            <img src={logocki} alt="CKI" className="h-8 w-auto" />
             <span className="text-sm">CKI</span>
           </div>
         </header>
