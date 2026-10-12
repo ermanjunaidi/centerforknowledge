@@ -43,11 +43,14 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 
 	resp, err := h.authService.Register(&input)
 	if err != nil {
-		status := fiber.StatusConflict
-		if err.Error() == "email already registered" {
-			status = fiber.StatusConflict
+		// Only a genuinely taken email is a conflict; anything else
+		// (role catalog missing, db failure) is a server error, not a 409.
+		if errors.Is(err, service.ErrEmailTaken) {
+			return c.Status(fiber.StatusConflict).JSON(fiber.Map{
+				"error": err.Error(),
+			})
 		}
-		return c.Status(status).JSON(fiber.Map{
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}

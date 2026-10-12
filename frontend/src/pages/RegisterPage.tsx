@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useAuth } from "@/context/AuthContext"
 import { Loader2, Eye, EyeOff } from "lucide-react"
-import logocki from "@/assets/logocki.jpeg"
+import logocki from "@/assets/ckigroup.svg"
 
 export default function RegisterPage() {
   const { register } = useAuth()

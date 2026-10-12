@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 import { Loader2, Menu, Search, X } from "lucide-react"
-import logocki from "@/assets/logocki.jpeg"
+import logocki from "@/assets/ckigroup.svg"
 import { useAuth } from "@/context/AuthContext"
 import { ApiError, siteApi } from "@/lib/api"
 import type { Initiative, Resource, ResourceType, SiteBundle, Topic } from "@/lib/types"

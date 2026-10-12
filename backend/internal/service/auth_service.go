@@ -58,9 +58,21 @@ type AuthResponse struct {
 // Register creates a new user account, attaches the default `user` role,
 // and returns a JWT with the freshly flattened permission set.
 func (s *AuthService) Register(input *RegisterInput) (*AuthResponse, error) {
-	existing, _ := s.userRepo.FindByEmail(input.Email)
+	existing, err := s.userRepo.FindByEmail(input.Email)
+	if err != nil {
+		return nil, err
+	}
 	if existing != nil {
-		return nil, errors.New("email already registered")
+		return nil, ErrEmailTaken
+	}
+
+	// Soft-deleted accounts keep their row in the unique email index but
+	// are invisible to FindByEmail — re-adding an address that a deleted
+	// account once used would fail with a duplicate-key error (the old
+	// "email already registered" trap on Add user / register / Excel
+	// import). Drop the tombstone so the address becomes reusable.
+	if _, err := s.userRepo.PurgeDeletedByEmail(input.Email); err != nil {
+		return nil, errors.New("failed to create user")
 	}
 
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)

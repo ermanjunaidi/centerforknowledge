@@ -13,7 +13,7 @@ import {
   BookOpen,
   KeyRound,
 } from "lucide-react"
-import logocki from "@/assets/logocki.jpeg"
+import logocki from "@/assets/ckigroup.svg"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import ChangePasswordModal from "./ChangePasswordModal"

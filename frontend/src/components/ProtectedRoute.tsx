@@ -27,8 +27,11 @@ export default function ProtectedRoute({
     )
   }
 
+  // Redirect to the public landing page (not /login) so that both an
+  // explicit logout and an expired/inactive session land somewhere the
+  // user can browse (the landing page itself links to /login).
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/" replace />
   }
 
   if (requiredPermission && !hasPermission(requiredPermission)) {

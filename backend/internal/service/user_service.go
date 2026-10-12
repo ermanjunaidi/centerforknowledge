@@ -72,6 +72,12 @@ func (s *UserService) UpdateUser(id uint, input *UpdateUserInput) (*models.User,
 		if existing != nil && existing.ID != user.ID {
 			return nil, ErrEmailTaken
 		}
+		// An address held only by a soft-deleted row passes the lookup
+		// above yet still collides with the unique index on save. Purge
+		// that tombstone so the change to a recycled email succeeds.
+		if _, err := s.userRepo.PurgeDeletedByEmail(input.Email); err != nil {
+			return nil, err
+		}
 		user.Email = input.Email
 	}
 

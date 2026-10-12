@@ -3,7 +3,7 @@ import AdminSidebar from "./AdminSidebar"
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Menu } from "lucide-react"
-import logocki from "@/assets/logocki.jpeg"
+import logocki from "@/assets/ckigroup.svg"
 
 export default function AdminLayout() {
   return (

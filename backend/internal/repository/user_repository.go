@@ -66,6 +66,19 @@ func (r *UserRepository) FindByEmail(email string) (*models.User, error) {
 	return &user, nil
 }
 
+// PurgeDeletedByEmail permanently removes soft-deleted rows that still
+// hold `email` in the unique index. The idx_users_email UNIQUE index is
+// NOT partial, so a tombstone (deleted_at set) keeps blocking that
+// address forever: FindByEmail cannot see it (soft-delete scope) but the
+// INSERT still collides with SQLSTATE 23505. Callers purge the tombstone
+// right before creating/updating a user with a previously-used email.
+// Returns the number of purged rows (0 when the address is free).
+func (r *UserRepository) PurgeDeletedByEmail(email string) (int64, error) {
+	res := r.db.Unscoped().Where("email = ? AND deleted_at IS NOT NULL", email).
+		Delete(&models.User{})
+	return res.RowsAffected, res.Error
+}
+
 // FindByID looks up a user by primary key with roles loaded.
 func (r *UserRepository) FindByID(id uint) (*models.User, error) {
 	var user models.User

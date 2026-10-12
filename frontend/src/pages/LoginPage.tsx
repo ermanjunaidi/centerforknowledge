@@ -5,8 +5,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useAuth } from "@/context/AuthContext"
-import { Loader2, Eye, EyeOff } from "lucide-react"
-import logocki from "@/assets/logocki.jpeg"
+import { Loader2, Eye, EyeOff, Home } from "lucide-react"
+import logocki from "@/assets/ckigroup.svg"
 
 export default function LoginPage() {
   const { login } = useAuth()
@@ -37,6 +37,17 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center bg-[#f4f0e4] px-4">
+      {/* Explicit way back to the landing page / beranda. */}
+      <div className="mb-4 flex w-full max-w-sm justify-end">
+        <Link
+          to="/"
+          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <Home className="h-4 w-4" />
+          Beranda
+        </Link>
+      </div>
+
       <Link
         to="/"
         className="mb-8 flex items-center gap-3 hover:opacity-80 transition-opacity"

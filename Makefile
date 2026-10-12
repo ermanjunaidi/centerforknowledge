@@ -3,7 +3,7 @@
 # Production = FE + BE + DB semua di Docker (docker-compose.prod.yml).
 # Local dev  = FE (Vite) + BE (Air) di host OS, DB tetap di Docker.
 
-.PHONY: help dev up down logs ps db-up db-down db-shell
+.PHONY: help dev up down logs ps db-up db-down db-shell deploy watcher-install watcher-status watcher-logs
 
 # ─── Colors ────────────────────────────────────────────────────────────────
 BLUE    := \033[1;34m
@@ -35,6 +35,12 @@ help:
 	@echo "  $(GREEN)make ps$(RESET)        Status containers"
 	@echo "  $(GREEN)make logs$(RESET)      Tail log semua container"
 	@echo ""
+	@echo "$(CYAN)AUTO-DEPLOY — perubahan backend otomatis ke produksi:$(RESET)"
+	@echo "  $(GREEN)make deploy$(RESET)       Deploy backend sekarang (recreate + health wait)"
+	@echo "  $(GREEN)make watcher-install$(RESET)  Pasang watcher (systemd user service)"
+	@echo "  $(GREEN)make watcher-status$(RESET)   Status watcher"
+	@echo "  $(GREEN)make watcher-logs$(RESET)     Tail log watcher (Ctrl+C untuk keluar)"
+	@echo ""
 	@echo "$(BLUE)LOCAL DEV — FE (Vite) + BE (Air) di OS, DB di Docker:$(RESET)"
 	@echo "  $(GREEN)make db-up$(RESET)     Start Postgres container (port 5432)"
 	@echo "  $(GREEN)make db-down$(RESET)   Stop Postgres container"
@@ -58,6 +64,24 @@ ps:
 
 logs:
 	@docker compose -f $(COMPOSE_PROD) logs -f
+
+# ─── Auto-deploy (perubahan backend → produksi otomatis) ────────────────────
+# deploy:            rebuild+restart backend SEKARANG lalu tunggu /health.
+# watcher-install:   pasang systemd user service yang memanggil
+#                    scripts/watch-deploy.sh → scripts/deploy-backend.sh tiap
+#                    ada perubahan file backend/ (debounce 15s, cooldown 30s).
+# Frontend tidak perlu deploy: vite dev server sudah live via bind-mount.
+deploy:
+	@./scripts/deploy-backend.sh
+
+watcher-install:
+	@./scripts/install-watcher.sh
+
+watcher-status:
+	@systemctl --user status ckigroup-watch-deploy.service --no-pager || true
+
+watcher-logs:
+	@journalctl --user -u ckigroup-watch-deploy.service -f -n 50
 
 # ─── Local dev DB (Postgres di Docker) ──────────────────────────────────────
 DB_NAME     ?= $(shell grep -E '^DB_NAME=' backend/.env 2>/dev/null | head -1 | sed -E 's/^DB_NAME=//' | tr -d '\r\n "')
