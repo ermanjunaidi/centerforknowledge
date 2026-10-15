@@ -74,13 +74,17 @@ export function ImportUserModal({
   useEffect(() => {
     if (!open || !file) return
     let cancelled = false
-    setPhase({ kind: "loading", what: "data" })
 
     void (async () => {
       try {
         // Lazy-import api so this modal's chunk doesn't pull the
         // whole network layer just to render a static empty state.
         const { usersApi, rolesApi } = await import("@/lib/api")
+        if (cancelled) return
+        // Reset to the loading phase AFTER the first await: calling setState
+        // synchronously in the effect body would be flagged by
+        // react-hooks/set-state-in-effect.
+        setPhase({ kind: "loading", what: "data" })
         const [u, r] = await Promise.all([
           usersApi.list(),
           rolesApi.list(),

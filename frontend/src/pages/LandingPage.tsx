@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
 import { Loader2, Menu, Search, X } from "lucide-react"
 import logocki from "@/assets/ckigroup.svg"
-import { useAuth } from "@/context/AuthContext"
+import { useAuth } from "@/context/auth-context"
 import { ApiError, siteApi } from "@/lib/api"
 import type { Initiative, Resource, ResourceType, SiteBundle, Topic } from "@/lib/types"
 
@@ -14,7 +14,7 @@ import type { Initiative, Resource, ResourceType, SiteBundle, Topic } from "@/li
 // Palette extracted from the live CKI site + "halaman depan" design mockup.
 // Colors used inline: olive dark #303e2c, gold #bdbd45, deep olive #7c6d2a,
 // muted olive #8f8e6d, cream #f4f0e4, ink #1a1a1a, footer #303030.
-// All navigation is intentionally unlinked (static frontend clone).
+// Item navbar utama taut ke halaman masing-masing (placeholder sementara).
 
 const RESOURCE_TYPE_LABELS: Partial<Record<ResourceType, string>> = {
   insights: "Insights",
@@ -67,7 +67,7 @@ function Logo({ white = false, siteName }: { white?: boolean; siteName: string }
               : "text-[11px] font-bold uppercase tracking-[0.08em] text-[#7c6d2a]"
           }
         >
-          Center of Knowledge
+          Center For Knowledge
         </span>
         <span
           className={
@@ -177,50 +177,34 @@ export default function LandingPage() {
 
   return (
     <div className="flex min-h-svh flex-col bg-white font-sans text-[#1a1a1a] antialiased">
-      {/* ── Utility bar (nav.quick) — dark olive strip across the top,
-          exactly like the mockup's thin header band. Hidden on phones
+            {/* ── Header. Hidden on phones
           where those links live in the hamburger menu. */}
-      <div className="hidden bg-[#303e2c] text-white md:block">
-        <div className="mx-auto flex h-9 max-w-[1390px] items-center justify-end gap-5 px-4 sm:px-6 lg:px-8">
-          {(settings["nav.quick"] ?? []).map((item) =>
-            item.button ? (
-              <span
-                key={item.label}
-                className="cursor-default rounded-sm bg-[#bdbd45] px-3 py-0.5 text-xs font-bold text-[#1a1a1a]"
-              >
-                {item.label}
-              </span>
-            ) : (
-              <span key={item.label} className="cursor-default text-xs font-semibold text-white/85">
-                {item.label}
-              </span>
-            ),
-          )}
-        </div>
-      </div>
+
 
       {/* ── Header ─────────────────────────────────────────────── */}
       <header className="sticky top-0 z-40 border-b border-[#e5e0d2] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-[96px] max-w-[1390px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Logo siteName={site.name} />
 
-          <nav className="hidden cursor-default items-center gap-7 xl:flex">
+          <nav className="hidden items-center gap-7 xl:flex">
             {(settings["nav.primary"] ?? []).map((item) => (
-              <span
+              <Link
                 key={item.label}
-                className="text-[15px] font-semibold text-[#4a4a4a]"
+                to={item.href}
+                className="text-[15px] font-semibold text-[#4a4a4a] transition-colors hover:text-[#7c6d2a]"
               >
                 {item.label}
-              </span>
+              </Link>
             ))}
             <span className="h-5 w-px bg-[#e5e0d2]" />
             {(settings["nav.secondary"] ?? []).map((item) => (
-              <span
+              <Link
                 key={item.label}
-                className="text-[15px] font-semibold text-[#4a4a4a]"
+                to={item.href}
+                className="text-[15px] font-semibold text-[#4a4a4a] transition-colors hover:text-[#7c6d2a]"
               >
                 {item.label}
-              </span>
+              </Link>
             ))}
           </nav>
 
@@ -289,38 +273,27 @@ export default function LandingPage() {
           <div className="border-t border-[#e5e0d2] bg-white px-4 py-4 xl:hidden">
             <div className="flex cursor-default flex-col gap-3">
               {(settings["nav.primary"] ?? []).map((item) => (
-                <span
+                <Link
                   key={item.label}
+                  to={item.href}
                   onClick={() => setMobileOpen(false)}
                   className="text-sm font-semibold text-[#1a1a1a]"
                 >
                   {item.label}
-                </span>
+                </Link>
               ))}
               {(settings["nav.secondary"] ?? []).map((item) => (
-                <span
+                <Link
                   key={item.label}
+                  to={item.href}
                   onClick={() => setMobileOpen(false)}
                   className="text-sm font-semibold text-[#4a4a4a]"
                 >
                   {item.label}
-                </span>
+                </Link>
               ))}
               <div className="mt-2 flex flex-col gap-2 border-t border-[#e5e0d2] pt-3">
-                {(settings["nav.quick"] ?? []).map((item) => (
-                  <span
-                    key={item.label}
-                    onClick={() => setMobileOpen(false)}
-                    className={
-                      item.button
-                        ? "block rounded-sm bg-[#7c6d2a] px-4 py-2 text-center text-sm font-bold text-white"
-                        : "block rounded-sm px-4 py-2 text-sm font-semibold text-[#4a4a4a]"
-                    }
-                  >
-                    {item.label}
-                  </span>
-                ))}
-              </div>
+                
               <div className="flex gap-2 border-t border-[#e5e0d2] pt-3">
                 {isAuthenticated ? (
                   <Link
@@ -525,12 +498,32 @@ export default function LandingPage() {
                 {howYouCanHelp.description}
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
-                <span className="cursor-default rounded-sm bg-[#bdbd45] px-5 py-2.5 text-sm font-bold text-[#1a1a1a]">
-                  {howYouCanHelp.cta}
-                </span>
-                <span className="cursor-default rounded-sm border border-white/50 px-5 py-2.5 text-sm font-bold text-white">
-                  {howYouCanHelp.secondary}
-                </span>
+                {howYouCanHelp.ctaHref ? (
+                  <a
+                    href={howYouCanHelp.ctaHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cursor-default rounded-sm bg-[#bdbd45] px-5 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#d2d25e] hover:underline"
+                  >
+                    {howYouCanHelp.cta}
+                  </a>
+                ) : (
+                  <span className="cursor-default rounded-sm bg-[#bdbd45] px-5 py-2.5 text-sm font-bold text-[#1a1a1a]">
+                    {howYouCanHelp.cta}
+                  </span>
+                )}
+                {howYouCanHelp.secondaryHref ? (
+                  <Link
+                    to={howYouCanHelp.secondaryHref}
+                    className="cursor-default rounded-sm border border-white/50 px-5 py-2.5 text-sm font-bold text-white hover:bg-white/10 hover:underline"
+                  >
+                    {howYouCanHelp.secondary}
+                  </Link>
+                ) : (
+                  <span className="cursor-default rounded-sm border border-white/50 px-5 py-2.5 text-sm font-bold text-white">
+                    {howYouCanHelp.secondary}
+                  </span>
+                )}
               </div>
             </div>
             <div>
@@ -566,7 +559,16 @@ export default function LandingPage() {
               <ul className="mt-4 space-y-2">
                 {(footer.main ?? []).map((link) => (
                   <li key={link.label}>
-                    <span className="text-sm text-white/80">{link.label}</span>
+                    {link.href ? (
+                      <Link
+                        to={link.href}
+                        className="text-sm text-white/80 hover:text-white hover:underline"
+                      >
+                        {link.label}
+                      </Link>
+                    ) : (
+                      <span className="text-sm text-white/80">{link.label}</span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -575,13 +577,31 @@ export default function LandingPage() {
               <h4 className="text-sm font-bold uppercase tracking-wider text-[#bdbd45]">
                 Our Work
               </h4>
-              <p className="mt-4 text-sm font-semibold text-white/80">
-                {footer.ourWork?.label}
-              </p>
+              {footer.ourWork?.href ? (
+                <Link
+                  to={footer.ourWork.href}
+                  className="mt-4 inline-block text-sm font-semibold text-white/80 hover:text-white hover:underline"
+                >
+                  {footer.ourWork.label}
+                </Link>
+              ) : (
+                <p className="mt-4 text-sm font-semibold text-white/80">
+                  {footer.ourWork?.label}
+                </p>
+              )}
               <ul className="mt-3 space-y-2">
                 {(footer.regions ?? []).map((link) => (
                   <li key={link.label}>
-                    <span className="text-sm text-white/80">{link.label}</span>
+                    {link.href ? (
+                      <Link
+                        to={link.href}
+                        className="text-sm text-white/80 hover:text-white hover:underline"
+                      >
+                        {link.label}
+                      </Link>
+                    ) : (
+                      <span className="text-sm text-white/80">{link.label}</span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -593,14 +613,32 @@ export default function LandingPage() {
               <ul className="mt-4 space-y-2">
                 {(footer.topics ?? []).map((link) => (
                   <li key={link.label}>
-                    <span className="text-sm text-white/80">{link.label}</span>
+                    {link.href ? (
+                      <Link
+                        to={link.href}
+                        className="text-sm text-white/80 hover:text-white hover:underline"
+                      >
+                        {link.label}
+                      </Link>
+                    ) : (
+                      <span className="text-sm text-white/80">{link.label}</span>
+                    )}
                   </li>
                 ))}
               </ul>
               <ul className="mt-4 space-y-2 border-t border-white/10 pt-4">
                 {(footer.centers ?? []).map((link) => (
                   <li key={link.label}>
-                    <span className="text-sm text-white/80">{link.label}</span>
+                    {link.href ? (
+                      <Link
+                        to={link.href}
+                        className="text-sm text-white/80 hover:text-white hover:underline"
+                      >
+                        {link.label}
+                      </Link>
+                    ) : (
+                      <span className="text-sm text-white/80">{link.label}</span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -612,7 +650,18 @@ export default function LandingPage() {
               <ul className="mt-4 space-y-2">
                 {(footer.offices ?? []).map((link) => (
                   <li key={link.label}>
-                    <span className="text-sm text-white/80">{link.label}</span>
+                    {link.href ? (
+                      <a
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-white/80 hover:text-white hover:underline"
+                      >
+                        {link.label}
+                      </a>
+                    ) : (
+                      <span className="text-sm text-white/80">{link.label}</span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -622,7 +671,18 @@ export default function LandingPage() {
               <ul className="mt-4 space-y-2">
                 {(footer.additional ?? []).map((link) => (
                   <li key={link.label}>
-                    <span className="text-sm text-white/80">{link.label}</span>
+                    {link.href ? (
+                      <a
+                        href={link.href}
+                        target={link.cookie !== false ? "_blank" : undefined}
+                        rel="noopener noreferrer"
+                        className="text-sm text-white/80 hover:text-white hover:underline"
+                      >
+                        {link.label}
+                      </a>
+                    ) : (
+                      <span className="text-sm text-white/80">{link.label}</span>
+                    )}
                   </li>
                 ))}
               </ul>

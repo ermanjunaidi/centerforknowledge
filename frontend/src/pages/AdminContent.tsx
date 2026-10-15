@@ -42,7 +42,8 @@ import type {
   Topic,
   TopicDisplay,
 } from "@/lib/types"
-import { useAuth } from "@/context/AuthContext"
+import { useAuth } from "@/context/auth-context"
+import { PaginationAdvanced } from "@/components/ui/pagination"
 
 type ContentTab = "topics" | "initiatives" | "resources" | "regions"
 
@@ -89,46 +90,58 @@ export default function AdminContent() {
   const [loading, setLoading] = useState(canView)
   const [error, setError] = useState<string | null>(null)
   const [search, setSearch] = useState("")
+  const [page, setPage] = useState(1)
 
   const [form, setForm] = useState<FormState | null>(null)
   const [confirm, setConfirm] = useState<FormState | null>(null)
 
-  const loadAll = useCallback(async () => {
-    if (!canView) {
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError(null)
-    try {
-      const [t, i, r, rg] = await Promise.all([
-        topicsApi.list(),
-        initiativesApi.list(),
-        resourcesApi.list(),
-        regionsApi.list(),
-      ])
-      setTopics(t.topics ?? [])
-      setInitiatives(i.initiatives ?? [])
-      setResources(r.resources ?? [])
-      setRegions(rg.regions ?? [])
-    } catch (e) {
-      setError(
-        e instanceof ApiError
-          ? `${e.message} (HTTP ${e.status})`
-          : "Failed to load content",
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [canView])
+  // The effect owns the fetch (inline async IIFE) so no setState runs
+  // synchronously during the effect (react-hooks/set-state-in-effect).
+  // Manual reloads after a mutation bump a nonce to re-run it.
+  const [reloadNonce, setReloadNonce] = useState(0)
 
   useEffect(() => {
-    void loadAll()
-  }, [loadAll])
+    if (!canView) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const [t, i, r, rg] = await Promise.all([
+          topicsApi.list(),
+          initiativesApi.list(),
+          resourcesApi.list(),
+          regionsApi.list(),
+        ])
+        if (cancelled) return
+        setTopics(t.topics ?? [])
+        setInitiatives(i.initiatives ?? [])
+        setResources(r.resources ?? [])
+        setRegions(rg.regions ?? [])
+        setError(null)
+      } catch (e) {
+        if (cancelled) return
+        setError(
+          e instanceof ApiError
+            ? `${e.message} (HTTP ${e.status})`
+            : "Failed to load content",
+        )
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [canView, reloadNonce])
 
-  const handleSaved = async () => {
+  const reloadContent = useCallback(() => {
+    setLoading(true)
+    setError(null)
+    setReloadNonce((n) => n + 1)
+  }, [])
+
+  const handleSaved = () => {
     setForm(null)
-    await loadAll()
+    reloadContent()
   }
 
   const handleDelete = async () => {
@@ -159,30 +172,13 @@ export default function AdminContent() {
       )
     } finally {
       setConfirm(null)
-      await loadAll()
+      reloadContent()
     }
   }
 
-  if (!canView) {
-    return (
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Content</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            You don&apos;t have permission to manage content.
-          </p>
-        </div>
-      </div>
-    )
-  }
-
-  const tabs: { key: ContentTab; label: string; count: number }[] = [
-    { key: "topics", label: "Topics", count: topics.length },
-    { key: "initiatives", label: "Initiatives", count: initiatives.length },
-    { key: "resources", label: "Resources", count: resources.length },
-    { key: "regions", label: "Regions", count: regions.length },
-  ]
-
+  // Declared BEFORE the `!canView` early return below: a hook must never be
+  // called conditionally (react-hooks/rules-of-hooks). It only depends on
+  // state that already exists above this point.
   const list = useCallback(
     (t: ContentTab): AnyItem[] => {
       const q = search.trim().toLowerCase()
@@ -204,7 +200,33 @@ export default function AdminContent() {
     [search, topics, initiatives, resources, regions],
   )
 
+  if (!canView) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Content</h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            You don&apos;t have permission to manage content.
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  const tabs: { key: ContentTab; label: string; count: number }[] = [
+    { key: "topics", label: "Topics", count: topics.length },
+    { key: "initiatives", label: "Initiatives", count: initiatives.length },
+    { key: "resources", label: "Resources", count: resources.length },
+    { key: "regions", label: "Regions", count: regions.length },
+  ]
+
+  // ─── Pagination tabel ─────────────────────────────────────────────────
+  const PER_PAGE = 10
+
   const current = list(tab)
+  const pageCount = Math.max(1, Math.ceil(current.length / PER_PAGE))
+  const safePage = Math.min(page, pageCount)
+  const paged = current.slice((safePage - 1) * PER_PAGE, safePage * PER_PAGE)
 
   return (
     <div className="space-y-6">
@@ -228,7 +250,10 @@ export default function AdminContent() {
         {tabs.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              setTab(t.key)
+              setPage(1)
+            }}
             className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
               tab === t.key
                 ? "bg-background shadow-sm text-foreground"
@@ -265,7 +290,10 @@ export default function AdminContent() {
             <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
               placeholder="Search…"
               className="pl-8"
             />
@@ -281,18 +309,36 @@ export default function AdminContent() {
               No {tab} found.
             </p>
           ) : (
-            <ContentTable
-              tab={tab}
-              items={current}
-              canWrite={canWrite}
-              canDelete={canDelete}
-              onEdit={(item) =>
-                setForm({ tab, mode: "edit", item })
-              }
-              onDelete={(item) =>
-                setConfirm({ tab, mode: "edit", item })
-              }
-            />
+            <>
+              <ContentTable
+                tab={tab}
+                items={paged}
+                canWrite={canWrite}
+                canDelete={canDelete}
+                onEdit={(item) =>
+                  setForm({ tab, mode: "edit", item })
+                }
+                onDelete={(item) =>
+                  setConfirm({ tab, mode: "edit", item })
+                }
+              />
+
+              {/* Pagination */}
+              <PaginationAdvanced
+                page={safePage}
+                total={current.length}
+                pageSize={PER_PAGE}
+                onPageChange={(newPage, newSize) => {
+                  setPage(newPage)
+                  if (newSize && newSize !== PER_PAGE) {
+                    // Page size change - recalculate
+                    const newPageCount = Math.ceil(current.length / newSize)
+                    setPage(Math.min(safePage, newPageCount))
+                  }
+                }}
+                itemLabel="items"
+              />
+            </>
           )}
         </CardContent>
       </Card>
@@ -370,6 +416,7 @@ function ContentTable({
           {tab === "initiatives" && <TableHead>Slug</TableHead>}
           {tab === "initiatives" && <TableHead>Part of</TableHead>}
           {tab === "resources" && <TableHead>Type</TableHead>}
+          {tab === "resources" && <TableHead>Journal / Citations</TableHead>}
           {tab === "resources" && <TableHead>Topic</TableHead>}
           {tab === "resources" && <TableHead>Featured</TableHead>}
           {tab === "regions" && <TableHead>Slug</TableHead>}
@@ -416,6 +463,12 @@ function ContentTable({
                   <Badge variant="secondary">
                     {(item as Resource).resource_type}
                   </Badge>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {((item as Resource).journal || "—") +
+                    ((item as Resource).citations > 0
+                      ? ` · Dirujuk ${(item as Resource).citations} kali`
+                      : "")}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {(item as Resource).topic?.name ?? "—"}
@@ -485,47 +538,47 @@ function ContentFormModal({
   onClose: () => void
   onSaved: () => void
 }) {
-  const [name, setName] = useState("")
-  const [title, setTitle] = useState("")
-  const [slug, setSlug] = useState("")
-  const [description, setDescription] = useState("")
-  const [tagline, setTagline] = useState("")
-  const [url, setUrl] = useState("")
-  const [color, setColor] = useState("#0094f0")
-  const [image, setImage] = useState("")
-  const [alt, setAlt] = useState("")
-  const [display, setDisplay] = useState<TopicDisplay>("tile")
-  const [sortOrder, setSortOrder] = useState(0)
-  const [resourceType, setResourceType] = useState<ResourceType>("insights")
-  const [summary, setSummary] = useState("")
-  const [featured, setFeatured] = useState(false)
-  const [publishedDate, setPublishedDate] = useState("")
-  const [topicID, setTopicID] = useState<string>("")
+  // Parent mounts this modal only while `form` is non-null, so every mount
+  // already carries its target `item`. Deriving the initial form state from
+  // `item` with lazy useState initializers removes the reset-on-open effect
+  // (react-hooks/set-state-in-effect) without changing behaviour.
+  const t = (item ?? {}) as Partial<Topic>
+  const i = (item ?? {}) as Partial<Initiative>
+  const r = (item ?? {}) as Partial<Resource>
+
+  const [name, setName] = useState(t.name ?? "")
+  const [title, setTitle] = useState(i.title ?? "")
+  const [slug, setSlug] = useState(item?.slug ?? "")
+  const [description, setDescription] = useState(t.description ?? "")
+  const [tagline, setTagline] = useState(i.tagline ?? "")
+  const [url, setUrl] = useState(i.url ?? "")
+  const [color, setColor] = useState(t.color ?? "#0094f0")
+  const [image, setImage] = useState(t.image ?? i.image ?? "")
+  const [alt, setAlt] = useState(t.alt ?? i.alt ?? "")
+  const [display, setDisplay] = useState<TopicDisplay>(t.display ?? "tile")
+  const [sortOrder, setSortOrder] = useState(t.sort_order ?? 0)
+  const [resourceType, setResourceType] = useState<ResourceType>(
+    r.resource_type ?? "insights",
+  )
+  const [summary, setSummary] = useState(r.summary ?? "")
+  const [featured, setFeatured] = useState(r.featured ?? false)
+  const [publishedDate, setPublishedDate] = useState(fmtDate(r.published_date))
+  // Scholar metadata (artikel research) — isi data asli, bukan dummy.
+  const [authors, setAuthors] = useState(r.authors ?? "")
+  const [journal, setJournal] = useState(r.journal ?? "")
+  const [doi, setDoi] = useState(r.doi ?? "")
+  const [sourceUrl, setSourceUrl] = useState(r.source_url ?? "")
+  const [citations, setCitations] = useState(
+    r.citations ? String(r.citations) : "",
+  )
+  const [versionsCount, setVersionsCount] = useState(
+    r.versions_count ? String(r.versions_count) : "",
+  )
+  const [topicID, setTopicID] = useState<string>(
+    r.topic_id != null ? String(r.topic_id) : "",
+  )
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!item) return
-    const t = item as Topic
-    const i = item as Initiative
-    const r = item as Resource
-    setName(t.name ?? "")
-    setTitle(i.title ?? "")
-    setSlug(item.slug)
-    setDescription(t.description ?? "")
-    setTagline(i.tagline ?? "")
-    setUrl(i.url ?? "")
-    setColor(t.color ?? "#0094f0")
-    setImage(t.image ?? "")
-    setAlt((item as Topic & Initiative).alt ?? "")
-    setDisplay((item as Topic).display ?? "tile")
-    setSortOrder(t.sort_order ?? 0)
-    setResourceType(r.resource_type ?? "insights")
-    setSummary(r.summary ?? "")
-    setFeatured(r.featured ?? false)
-    setPublishedDate(fmtDate(r.published_date))
-    setTopicID(r.topic_id != null ? String(r.topic_id) : "")
-  }, [item])
 
   const entityLabel = tab.slice(0, -1)
 
@@ -576,6 +629,12 @@ function ContentFormModal({
             featured,
             published_date: dateISO,
             clear_published_date: !publishedDate,
+            authors,
+            journal,
+            doi,
+            source_url: sourceUrl,
+            citations: Number(citations) || 0,
+            versions_count: Number(versionsCount) || 0,
             topic_id: topicID ? Number(topicID) : 0,
           }
           if (mode === "create") await resourcesApi.create(payload)
@@ -851,7 +910,70 @@ function ContentFormModal({
               placeholder="Short excerpt"
             />
           </div>
+          <div className="space-y-2">
+            <Label htmlFor="content-authors">Authors</Label>
+            <Input
+              id="content-authors"
+              value={authors}
+              onChange={(e) => setAuthors(e.target.value)}
+              placeholder="N Suprapto, S Sukarmin, N Wakhidah"
+            />
+            <p className="text-xs text-muted-foreground">
+              Pisahkan antar penulis dengan koma (ditampilkan di halaman /research).
+            </p>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="content-journal">Journal / Publisher</Label>
+              <Input
+                id="content-journal"
+                value={journal}
+                onChange={(e) => setJournal(e.target.value)}
+                placeholder="International journal of evaluation and research in education"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="content-doi">DOI</Label>
+              <Input
+                id="content-doi"
+                value={doi}
+                onChange={(e) => setDoi(e.target.value)}
+                placeholder="10.11591/ijere.v10i4.22062"
+              />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="content-source-url">Article URL</Label>
+            <Input
+              id="content-source-url"
+              value={sourceUrl}
+              onChange={(e) => setSourceUrl(e.target.value)}
+              placeholder="https://ijere.iaescore.com/index.php/IJERE/article/view/22062"
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-2">
+              <Label htmlFor="content-citations">Citations</Label>
+              <Input
+                id="content-citations"
+                type="number"
+                min={0}
+                value={citations}
+                onChange={(e) => setCitations(e.target.value)}
+                placeholder="93"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="content-versions">Versions</Label>
+              <Input
+                id="content-versions"
+                type="number"
+                min={0}
+                value={versionsCount}
+                onChange={(e) => setVersionsCount(e.target.value)}
+                placeholder="4"
+              />
+            </div>
             <div className="space-y-2">
               <Label htmlFor="content-date">Published date</Label>
               <Input
@@ -861,17 +983,17 @@ function ContentFormModal({
                 onChange={(e) => setPublishedDate(e.target.value)}
               />
             </div>
-            <div className="flex items-end pb-1">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={featured}
-                  onChange={(e) => setFeatured(e.target.checked)}
-                  className="h-4 w-4 rounded border"
-                />
-                Featured resource
-              </label>
-            </div>
+          </div>
+          <div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={featured}
+                onChange={(e) => setFeatured(e.target.checked)}
+                className="h-4 w-4 rounded border"
+              />
+              Featured resource
+            </label>
           </div>
         </>
       )}

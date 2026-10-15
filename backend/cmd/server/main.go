@@ -411,6 +411,11 @@ func bootstrapContent(db *gorm.DB) error {
 		t := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 		return &t
 	}
+	// Data artikel research di bawah adalah PUBLIKASI ASLI (bukan dummy):
+	// penulis, jurnal, DOI, dan link diambil dari halaman resmi jurnal/
+	// penerbit (IJERE, JRST, Cogent Education, Atlantis Press). Jumlah sitasi
+	// mengikuti Google Scholar pada saat data diambil dan bisa diedit lewat
+	// Admin Dashboard → Content → Resources tanpa di-overwrite seed.
 	resources := []models.Resource{
 		{
 			Title:         "Budidaya Lembah Madu Mangrove - Solusi Ekonomi Biru Research",
@@ -436,9 +441,147 @@ func bootstrapContent(db *gorm.DB) error {
 			PublishedDate: timePtr(2026, time.August, 20),
 			TopicID:       resolveTopicSlug("health"),
 		},
+		// Artikel publikasi asli untuk halaman /research (gaya Google Scholar).
+		// Bisa diedit/dihapus lewat Admin Dashboard → Content → Resources.
+		{
+			Title:         "Research trend on TPACK through bibliometric analysis (2015-2019).",
+			Slug:          "research-trend-on-tpack-through-bibliometric-analysis-2015-2019",
+			ResourceType:  "research",
+			Summary:       "This paper aims to analyze the scientific trend of research on Technological Pedagogical Content Knowledge (TPACK) through bibliometric study and explore how the contribution of related …",
+			PublishedDate: timePtr(2021, time.December, 1),
+			Authors:       "N Suprapto, S Sukarmin, RP Puspitawati, E Erman, D Savitri, CH Ku, H Mubarok",
+			Journal:       "International journal of evaluation and research in education",
+			DOI:           "10.11591/ijere.v10i4.22062",
+			SourceURL:     "https://ijere.iaescore.com/index.php/IJERE/article/view/22062",
+			Citations:     93,
+			VersionsCount: 4,
+		},
+		{
+			Title:         "Factors contributing to students' misconceptions in learning covalent bonds",
+			Slug:          "factors-contributing-to-students-misconceptions-in-learning-covalent-bonds",
+			ResourceType:  "research",
+			Summary:       "This study aims to identify students' misconceptions regarding covalent bonds. Seventy-seven graduate students in the middle of Indonesia participated in the study. Data were …",
+			PublishedDate: timePtr(2017, time.April, 1),
+			Authors:       "E Erman",
+			Journal:       "Journal of Research in Science Teaching",
+			DOI:           "10.1002/tea.21375",
+			SourceURL:     "https://doi.org/10.1002/tea.21375",
+			Citations:     162,
+		},
+		{
+			Title:         "Examining environmental education content on Indonesian Islamic religious curriculum and its implementation in life",
+			Slug:          "examining-environmental-education-content-on-indonesian-islamic-religious-curriculum",
+			ResourceType:  "research",
+			Summary:       "Damage to the natural environment (floods, pollution) and social (decreased manners) becomes the focus of education to reduce its bad impact. Prevention of damage to the natural …",
+			PublishedDate: timePtr(2022, time.February, 1),
+			Authors:       "N Wakhidah, E Erman",
+			Journal:       "Cogent Education",
+			DOI:           "10.1080/2331186X.2022.2034244",
+			SourceURL:     "https://www.tandfonline.com/doi/full/10.1080/2331186X.2022.2034244",
+			Citations:     120,
+		},
+		{
+			Title:         "STEAM-integrated project based learning models: Alternative to improve 21st century skills",
+			Slug:          "steam-integrated-project-based-learning-models-alternative-to-improve-21st-century-skills",
+			ResourceType:  "research",
+			Summary:       "Education in Curriculum 2013 has to create and design learning for the 21 st century. 21st-century skills have to possess critical thinking, problem-solving, creativity, collaboration, …",
+			PublishedDate: timePtr(2022, time.January, 4),
+			Authors:       "Z Zayyinah, E Erman, ZAI Supardi, E Hariyono, BK Prahani",
+			Journal:       "Atlantis Press (SEADR-STEACH 2021)",
+			DOI:           "10.2991/assehr.k.211229.039",
+			SourceURL:     "https://www.atlantis-press.com/proceedings/seadr-steach-21/125968020",
+			Citations:     112,
+		},
 	}
 	for i := range resources {
 		if err := db.Unscoped().Where("slug = ?", resources[i].Slug).FirstOrCreate(&resources[i]).Error; err != nil {
+			return err
+		}
+	}
+
+	// Database lama yang sudah berisi artikel dengan slug dummy-* dipindahkan
+	// ke slug final + isi metadata asli (idempotent: dilewati bila slug final
+	// sudah ada, sehingga admin edit tidak pernah ditimpa).
+	if err := migrateScholarMetadata(db); err != nil {
+		return err
+	}
+	return nil
+}
+
+// migrateScholarMetadata backfills scholar metadata (authors, journal, DOI,
+// source_url, citations, versions_count) untuk artikel research yang sudah
+// ada di database sebelum kolom metadata ditambahkan, dan sekaligus
+// mengganti slug "dummy-*" menjadi slug final yang digunakan seed baru.
+// Idempotent: slug final yang sudah ada akan melewati migrasi.
+func migrateScholarMetadata(db *gorm.DB) error {
+	type scholarSeed struct {
+		dummySlug string
+		finalSlug string
+		authors   string
+		journal   string
+		doi       string
+		source    string
+		citations int
+		versions  int
+	}
+	seedFor := func(dummy, final, authors, journal, doi, source string, cite, vers int) scholarSeed {
+		return scholarSeed{
+			dummySlug: dummy, finalSlug: final,
+			authors: authors, journal: journal, doi: doi, source: source,
+			citations: cite, versions: vers,
+		}
+	}
+	seeds := []scholarSeed{
+		seedFor("dummy-tpack-bibliometric-analysis",
+			"research-trend-on-tpack-through-bibliometric-analysis-2015-2019",
+			"N Suprapto, S Sukarmin, RP Puspitawati, E Erman, D Savitri, CH Ku, H Mubarok",
+			"International journal of evaluation and research in education",
+			"10.11591/ijere.v10i4.22062",
+			"https://ijere.iaescore.com/index.php/IJERE/article/view/22062",
+			93, 4),
+		seedFor("dummy-misconceptions-covalent-bonds",
+			"factors-contributing-to-students-misconceptions-in-learning-covalent-bonds",
+			"E Erman",
+			"Journal of Research in Science Teaching",
+			"10.1002/tea.21375",
+			"https://doi.org/10.1002/tea.21375",
+			162, 0),
+		seedFor("dummy-environmental-education-curriculum",
+			"examining-environmental-education-content-on-indonesian-islamic-religious-curriculum",
+			"N Wakhidah, E Erman",
+			"Cogent Education",
+			"10.1080/2331186X.2022.2034244",
+			"https://www.tandfonline.com/doi/full/10.1080/2331186X.2022.2034244",
+			120, 0),
+		seedFor("dummy-steam-pbl-21st-century-skills",
+			"steam-integrated-project-based-learning-models-alternative-to-improve-21st-century-skills",
+			"Z Zayyinah, E Erman, ZAI Supardi, E Hariyono, BK Prahani",
+			"Atlantis Press (SEADR-STEACH 2021)",
+			"10.2991/assehr.k.211229.039",
+			"https://www.atlantis-press.com/proceedings/seadr-steach-21/125968020",
+			112, 0),
+	}
+	for i := range seeds {
+		s := &seeds[i]
+		var count int64
+		if err := db.Unscoped().Model(&models.Resource{}).
+			Where("slug = ?", s.finalSlug).Count(&count).Error; err != nil {
+			return err
+		}
+		if count > 0 {
+			continue // sudah dimigrasi sebelumnya / admin sudah klik save
+		}
+		if err := db.Unscoped().Model(&models.Resource{}).
+			Where("slug = ?", s.dummySlug).
+			Updates(map[string]any{
+				"slug":           s.finalSlug,
+				"authors":        s.authors,
+				"journal":        s.journal,
+				"doi":            s.doi,
+				"source_url":     s.source,
+				"citations":      s.citations,
+				"versions_count": s.versions,
+			}).Error; err != nil {
 			return err
 		}
 	}
@@ -478,14 +621,7 @@ func bootstrapSettings(db *gorm.DB) error {
 			link("Our Work", "/our-work"),
 		},
 		"nav.donate": link("Donate", "https://giving.CKI.org/campaign/694046/donate"),
-		"nav.quick": []map[string]any{
-			link("News", "/news"),
-			link("Resource Library", "/resources"),
-			link("Experts", "/about/experts-staff"),
-			link("Events", "/events"),
-			link("Careers", "/careers"),
-			{"label": "Donate", "href": "/donate", "button": true},
-		},
+		"nav.quick": []map[string]any{},
 		"nav.filter_topics": []map[string]any{
 			link("Climate", "/content-filter/53"),
 			link("Cities", "/content-filter/226"),

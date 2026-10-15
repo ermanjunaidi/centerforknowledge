@@ -17,7 +17,7 @@ import UsersTable from "@/components/UsersTable"
 import { RolesTable } from "@/components/RolesTable"
 import { ApiError, rolesApi, permissionsApi, usersApi } from "@/lib/api"
 import type { Permission, Role, User } from "@/lib/types"
-import { useAuth } from "@/context/AuthContext"
+import { useAuth } from "@/context/auth-context"
 
 type Tab = "users" | "roles"
 
@@ -30,67 +30,91 @@ export default function AdminUsers() {
 
   const [tab, setTab] = useState<Tab>(canViewRoles ? "roles" : "users")
   // Re-derive tab when permissions resolve asynchronously so a non-admin
-  // who landed here first does not get stuck on a hidden tab.
-  useEffect(() => {
+  // who landed here first does not get stuck on a hidden tab. Adjusting
+  // state during render (rather than in an effect) is the React-endorsed
+  // pattern for "reset state when a prop changes" and avoids the extra
+  // render pass react-hooks/set-state-in-effect warns about.
+  const [prevCanViewRoles, setPrevCanViewRoles] = useState(canViewRoles)
+  if (canViewRoles !== prevCanViewRoles) {
+    setPrevCanViewRoles(canViewRoles)
     if (!canViewRoles && tab === "roles") setTab("users")
-  }, [canViewRoles, tab])
+  }
+
+  // Both fetch effects own their request (inline async IIFE) so no setState
+  // runs synchronously during the effect (react-hooks/set-state-in-effect).
+  // A single nonce re-runs them for manual refreshes after a mutation.
+  const [reloadNonce, setReloadNonce] = useState(0)
 
   // Users
   const [users, setUsers] = useState<User[]>([])
   const [userErr, setUserErr] = useState<string | null>(null)
   const [userLoading, setUserLoading] = useState(canViewUsers)
-  const refreshUsers = useCallback(async () => {
-    if (!canViewUsers) {
-      setUsers([])
-      setUserLoading(false)
-      return
-    }
-    setUserLoading(true)
-    setUserErr(null)
-    try {
-      const resp = await usersApi.list()
-      setUsers(resp.users ?? [])
-    } catch (e) {
-      setUserErr(
-        e instanceof ApiError ? `${e.message} (HTTP ${e.status})` : "Load failed",
-      )
-    } finally {
-      setUserLoading(false)
-    }
-  }, [canViewUsers])
   useEffect(() => {
-    void refreshUsers()
-  }, [refreshUsers])
+    if (!canViewUsers) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const resp = await usersApi.list()
+        if (cancelled) return
+        setUsers(resp.users ?? [])
+        setUserErr(null)
+      } catch (e) {
+        if (cancelled) return
+        setUserErr(
+          e instanceof ApiError
+            ? `${e.message} (HTTP ${e.status})`
+            : "Load failed",
+        )
+      } finally {
+        if (!cancelled) setUserLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [canViewUsers, reloadNonce])
 
   // Roles
   const [roles, setRoles] = useState<Role[]>([])
   const [permissions, setPermissions] = useState<Permission[]>([])
   const [roleErr, setRoleErr] = useState<string | null>(null)
   const [roleLoading, setRoleLoading] = useState(canViewRoles)
-  const refreshRoles = useCallback(async () => {
-    if (!canViewRoles) {
-      setRoles([])
-      setPermissions([])
-      setRoleLoading(false)
-      return
+  useEffect(() => {
+    if (!canViewRoles) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const [r, p] = await Promise.all([
+          rolesApi.list(),
+          permissionsApi.list(),
+        ])
+        if (cancelled) return
+        setRoles(r.roles ?? [])
+        setPermissions(p.permissions ?? [])
+        setRoleErr(null)
+      } catch (e) {
+        if (cancelled) return
+        setRoleErr(
+          e instanceof ApiError
+            ? `${e.message} (HTTP ${e.status})`
+            : "Load failed",
+        )
+      } finally {
+        if (!cancelled) setRoleLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
     }
+  }, [canViewRoles, reloadNonce])
+
+  const reload = useCallback(() => {
+    setUserLoading(true)
+    setUserErr(null)
     setRoleLoading(true)
     setRoleErr(null)
-    try {
-      const [r, p] = await Promise.all([rolesApi.list(), permissionsApi.list()])
-      setRoles(r.roles ?? [])
-      setPermissions(p.permissions ?? [])
-    } catch (e) {
-      setRoleErr(
-        e instanceof ApiError ? `${e.message} (HTTP ${e.status})` : "Load failed",
-      )
-    } finally {
-      setRoleLoading(false)
-    }
-  }, [canViewRoles])
-  useEffect(() => {
-    void refreshRoles()
-  }, [refreshRoles])
+    setReloadNonce((n) => n + 1)
+  }, [])
 
   return (
     <div className="space-y-6">
@@ -134,8 +158,7 @@ export default function AdminUsers() {
             <UsersTable
               roles={roles}
               onChanged={() => {
-                void refreshUsers()
-                void refreshRoles()
+                reload()
               }}
             />
           </CardContent>
@@ -162,7 +185,7 @@ export default function AdminUsers() {
               permissions={permissions}
               loading={roleLoading}
               canWrite={canWriteRoles}
-              onChanged={() => void refreshRoles()}
+              onChanged={reload}
             />
           </CardContent>
         </Card>

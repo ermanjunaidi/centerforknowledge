@@ -3,6 +3,9 @@ import { AuthProvider } from "@/context/AuthContext"
 import ProtectedRoute from "@/components/ProtectedRoute"
 import AdminLayout from "@/components/AdminLayout"
 import LandingPage from "@/pages/LandingPage"
+import PlaceholderPage from "@/pages/PlaceholderPage"
+import ResearchPage from "@/pages/ResearchPage"
+import ResearchArticlePage from "@/pages/ResearchArticlePage"
 import LoginPage from "@/pages/LoginPage"
 import RegisterPage from "@/pages/RegisterPage"
 import AdminDashboard from "@/pages/AdminDashboard"
@@ -18,6 +21,14 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+
+          {/* Halaman navbar (placeholder kosong sementara) */}
+          <Route path="/research" element={<ResearchPage />} />
+          <Route path="/research/:slug" element={<ResearchArticlePage />} />
+          <Route path="/data" element={<PlaceholderPage title="Data" />} />
+          <Route path="/insights" element={<PlaceholderPage title="Insights" />} />
+          <Route path="/our-approach" element={<PlaceholderPage title="Our Approach" />} />
+          <Route path="/our-work" element={<PlaceholderPage title="Our Work" />} />
 
           {/* Admin routes (protected) */}
           <Route

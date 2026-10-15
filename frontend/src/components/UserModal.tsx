@@ -109,25 +109,35 @@ export function UserModal({
   onClose,
   onSaved,
 }: UserModalProps) {
-  const [name, setName] = useState("")
-  const [email, setEmail] = useState("")
+  const [name, setName] = useState(initialUser?.name ?? "")
+  const [email, setEmail] = useState(initialUser?.email ?? "")
   const [password, setPassword] = useState("")
-  const [selectedRoleIDs, setSelectedRoleIDs] = useState<number[]>([])
-  const [isActive, setIsActive] = useState(true)
+  const [selectedRoleIDs, setSelectedRoleIDs] = useState<number[]>(
+    initialUser?.roles?.map((r) => r.id) ?? [],
+  )
+  const [isActive, setIsActive] = useState(initialUser?.is_active ?? true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   // Reset form state every time the modal opens with a different target.
-  useEffect(() => {
-    if (!open) return
-    setName(initialUser?.name ?? "")
-    setEmail(initialUser?.email ?? "")
-    setPassword("") // always start empty: blank = no change
-    setSelectedRoleIDs(initialUser?.roles?.map((r) => r.id) ?? [])
-    setIsActive(initialUser?.is_active ?? true)
-    setError(null)
-    setSaving(false)
-  }, [open, initialUser])
+  // Adjusting state during render (rather than in an effect) is the
+  // React-endorsed pattern for "reset state when a prop changes" and avoids
+  // the extra render pass react-hooks/set-state-in-effect warns about.
+  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevUser, setPrevUser] = useState(initialUser)
+  if (open !== prevOpen || initialUser !== prevUser) {
+    setPrevOpen(open)
+    setPrevUser(initialUser)
+    if (open) {
+      setName(initialUser?.name ?? "")
+      setEmail(initialUser?.email ?? "")
+      setPassword("") // always start empty: blank = no change
+      setSelectedRoleIDs(initialUser?.roles?.map((r) => r.id) ?? [])
+      setIsActive(initialUser?.is_active ?? true)
+      setError(null)
+      setSaving(false)
+    }
+  }
 
   const toggleRole = (id: number) => {
     setSelectedRoleIDs((prev) =>

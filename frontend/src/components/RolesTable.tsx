@@ -15,7 +15,7 @@ import { RoleModal } from "@/components/RoleModal"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { ApiError, rolesApi } from "@/lib/api"
 import type { Permission, Role } from "@/lib/types"
-import { Pagination } from "@/components/ui/pagination"
+import { PaginationAdvanced } from "@/components/ui/pagination"
 
 interface RolesTableProps {
   roles: Role[]
@@ -54,8 +54,8 @@ export function RolesTable({
     return roles.slice(start, start + pageSize)
   }, [roles, safePage, pageSize])
 
-  const handlePageChange = (nextPage: number, nextSize: number) => {
-    if (nextSize !== pageSize) setPageSize(nextSize)
+  const handlePageChange = (nextPage: number, nextSize?: number) => {
+    if (nextSize !== undefined && nextSize !== pageSize) setPageSize(nextSize)
     setPage(nextPage)
   }
 
@@ -183,11 +183,11 @@ export function RolesTable({
         </Table>
       </div>
 
-      <Pagination
+      <PaginationAdvanced
         total={roles.length}
         page={page}
         pageSize={pageSize}
-        onChange={handlePageChange}
+        onPageChange={handlePageChange}
         loading={loading}
         itemLabel="roles"
       />

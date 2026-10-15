@@ -44,18 +44,28 @@ type Initiative struct {
 }
 
 // Resource mewakili satu artikel/konten (Insights, Research, Technical Perspectives).
+// Untuk resource_type "research" kolom scholar metadata (authors .. versions_count)
+// dipakai untuk menampilkan metadata Google Scholar di halaman publik /research
+// dan halaman detail /research/:slug — semua diisi data asli lewat Admin Dashboard.
 type Resource struct {
-	ID            uint      `gorm:"primaryKey" json:"id"`
-	Title         string    `gorm:"size:255;not null" json:"title"`
-	Slug          string    `gorm:"size:255;uniqueIndex;not null" json:"slug"`
-	ResourceType  string    `gorm:"size:50;not null" json:"resource_type"` // insights | research | technical_perspectives
-	Summary       string    `gorm:"size:2000" json:"summary"`
-	Featured      bool      `gorm:"default:false" json:"featured"`
+	ID            uint       `gorm:"primaryKey" json:"id"`
+	Title         string     `gorm:"size:255;not null" json:"title"`
+	Slug          string     `gorm:"size:255;uniqueIndex;not null" json:"slug"`
+	ResourceType  string     `gorm:"size:50;not null" json:"resource_type"` // insights | research | technical_perspectives
+	Summary       string     `gorm:"size:2000" json:"summary"`
+	Featured      bool       `gorm:"default:false" json:"featured"`
 	PublishedDate *time.Time `json:"published_date"`
-	TopicID       *uint     `json:"topic_id"`
-	Topic         *Topic    `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
-	CreatedAt     time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	// Scholar metadata (research articles; kosong untuk konten non-jurnal).
+	Authors       string         `gorm:"size:500" json:"authors"`
+	Journal       string         `gorm:"size:255" json:"journal"`
+	DOI           string         `gorm:"size:100" json:"doi"`
+	SourceURL     string         `gorm:"size:500" json:"source_url"`
+	Citations     int            `gorm:"default:0" json:"citations"`
+	VersionsCount int            `gorm:"default:0" json:"versions_count"`
+	TopicID       *uint          `json:"topic_id"`
+	Topic         *Topic         `gorm:"foreignKey:TopicID" json:"topic,omitempty"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
 }
 

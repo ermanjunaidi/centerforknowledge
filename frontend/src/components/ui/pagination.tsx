@@ -1,170 +1,234 @@
 "use client"
 
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Loader2,
-} from "lucide-react"
-
-import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 
 export interface PaginationProps {
-  /** Total number of items across all pages */
-  total: number
-  /** Current 1-based page index */
+  currentPage: number
+  totalPages: number
+  onPageChange: (page: number) => void
+  className?: string
+  showFirstLast?: boolean
+}
+
+export function Pagination({
+  currentPage,
+  totalPages,
+  onPageChange,
+  className,
+  showFirstLast = false,
+}: PaginationProps) {
+  if (totalPages <= 1) return null
+
+  const pages = Array.from({ length: totalPages }, (_, i) => i + 1)
+
+  return (
+    <nav
+      className={`flex items-center justify-center gap-2 py-4 text-sm ${className ?? ""}`}
+      aria-label="Penomoran halaman"
+    >
+      {showFirstLast && (
+        <button
+          type="button"
+          onClick={() => onPageChange(1)}
+          disabled={currentPage <= 1}
+          className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+        >
+          <span className="sr-only">Halaman pertama</span>
+          ≪
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={() => onPageChange(currentPage - 1)}
+        disabled={currentPage <= 1}
+        className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+      >
+        <ChevronLeft className="h-4 w-4" />
+        <span className="sr-only">Halaman sebelumnya</span>
+      </button>
+      {pages.map((p) => (
+        <button
+          key={p}
+          type="button"
+          onClick={() => onPageChange(p)}
+          aria-current={p === currentPage ? "page" : undefined}
+          className={`min-w-10 rounded px-3 py-2 text-center ${
+            p === currentPage
+              ? "bg-[#d1d1d1] font-medium text-[#202124]"
+              : "text-[#1a0dab] underline-offset-2 hover:underline"
+          }`}
+        >
+          {p}
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={() => onPageChange(currentPage + 1)}
+        disabled={currentPage >= totalPages}
+        className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+      >
+        <ChevronRight className="h-4 w-4" />
+        <span className="sr-only">Halaman berikutnya</span>
+      </button>
+      {showFirstLast && (
+        <button
+          type="button"
+          onClick={() => onPageChange(totalPages)}
+          disabled={currentPage >= totalPages}
+          className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+        >
+          <span className="sr-only">Halaman terakhir</span>
+          ≫
+        </button>
+      )}
+    </nav>
+  )
+}
+
+export interface PaginationInfoProps {
+  currentPage: number
+  totalPages: number
+  totalItems: number
+  itemsPerPage: number
+  className?: string
+}
+
+export function PaginationInfo({
+  currentPage,
+  totalPages,
+  totalItems,
+  itemsPerPage,
+  className,
+}: PaginationInfoProps) {
+  if (totalPages <= 1) return null
+
+  const startItem = (currentPage - 1) * itemsPerPage + 1
+  const endItem = Math.min(currentPage * itemsPerPage, totalItems)
+
+  return (
+    <p className={`text-sm text-[#70757a] ${className ?? ""}`}>
+      Menampilkan {startItem} - {endItem} dari {totalItems} item
+    </p>
+  )
+}
+
+export interface PaginationAdvancedProps {
   page: number
-  /** Items per page */
+  total: number
   pageSize: number
-  /** Called when either the page or page size changes */
-  onChange: (page: number, pageSize: number) => void
-  /** Available page sizes shown in the selector; defaults to [10, 25, 50, 100] */
-  pageSizeOptions?: number[]
-  /** Show a spinner next to the "Showing X–Y" label while data loads */
+  onPageChange: (page: number, pageSize?: number) => void
   loading?: boolean
-  /** Trailing noun in "Showing X–Y of N <itemLabel>"; defaults to "items" */
   itemLabel?: string
   className?: string
 }
 
-export function Pagination({
-  total,
+export function PaginationAdvanced({
   page,
+  total,
   pageSize,
-  pageSizeOptions = [10, 25, 50, 100],
-  onChange,
-  loading,
+  onPageChange,
   itemLabel = "items",
   className,
-}: PaginationProps) {
+}: PaginationAdvancedProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
-  // Clamp the requested page defensively so the UI never shows
-  // "Page 4 of 3" if onChange fires with a now-stale page after a
-  // deletion reduced the dataset.
-  const safePage = Math.min(Math.max(1, page), totalPages)
-  const hasItems = total > 0
-  const start = hasItems ? (safePage - 1) * pageSize + 1 : 0
-  const end = Math.min(total, safePage * pageSize)
+  const safePage = Math.min(page, totalPages)
 
-  const goTo = (next: number) =>
-    onChange(Math.min(Math.max(1, next), totalPages), pageSize)
+  if (totalPages <= 1 && total > 0) return null
 
-  const setSize = (next: number) => {
-    // When changing page size, keep the user on the row they were
-    // looking at by jumping to the page that contains `start`.
-    const anchor = start || 1
-    const nextPage = Math.max(1, Math.ceil(anchor / next))
-    onChange(nextPage, next)
-  }
+  const startItem = (safePage - 1) * pageSize + 1
+  const endItem = Math.min(safePage * pageSize, total)
 
-  const atFirst = safePage <= 1
-  const atLast = safePage >= totalPages
+  const pageSizes = [5, 10, 25, 50]
 
   return (
     <div
-      className={cn(
-        "flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground",
-        className,
-      )}
+      className={`flex flex-wrap items-center justify-between gap-3 pt-4 border-t ${className ?? ""}`}
     >
-      <div className="flex items-center gap-2">
-        <span>
-          {hasItems ? (
-            <>
-              Showing{" "}
-              <span className="font-medium text-foreground tabular-nums">
-                {start}
-              </span>
-              –
-              <span className="font-medium text-foreground tabular-nums">
-                {end}
-              </span>{" "}
-              of{" "}
-              <span className="font-medium text-foreground tabular-nums">
-                {total}
-              </span>{" "}
-              {itemLabel}
-            </>
-          ) : (
-            <>No {itemLabel}</>
-          )}
-        </span>
-        {loading && (
-          <Loader2
-            className="h-3 w-3 animate-spin"
-            aria-label="Loading"
-          />
-        )}
-      </div>
-
-      <div className="flex items-center gap-3">
-        <div className="inline-flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => goTo(1)}
-            disabled={!hasItems || atFirst}
-            title="First page"
-            aria-label="First page"
-          >
-            <ChevronsLeft className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => goTo(safePage - 1)}
-            disabled={!hasItems || atFirst}
-            title="Previous page"
-            aria-label="Previous page"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-          <span className="px-2 tabular-nums">
-            Page{" "}
-            <span className="font-medium text-foreground">{safePage}</span> of{" "}
-            <span className="font-medium text-foreground">{totalPages}</span>
+      <div className="flex items-center gap-4">
+        {total > 0 && (
+          <span className="text-sm text-muted-foreground">
+            Menampilkan {startItem} - {endItem} dari {total} {itemLabel}
           </span>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => goTo(safePage + 1)}
-            disabled={!hasItems || atLast}
-            title="Next page"
-            aria-label="Next page"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => goTo(totalPages)}
-            disabled={!hasItems || atLast}
-            title="Last page"
-            aria-label="Last page"
-          >
-            <ChevronsRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-
-        <label className="inline-flex items-center gap-1.5">
-          <span>Rows per page</span>
+        )}
+        {pageSizes.length > 1 && (
           <select
             value={pageSize}
-            onChange={(e) => setSize(Number(e.target.value))}
-            aria-label="Rows per page"
-            className="h-7 rounded-md border border-input bg-background px-2 text-xs text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring/40 disabled:opacity-50"
-            disabled={!hasItems}
+            onChange={(e) => {
+              const newSize = Number(e.target.value)
+              // Adjust page to keep user anchored to same data region
+              const newPage = Math.min(
+                page,
+                Math.ceil(total / newSize),
+              )
+              onPageChange(newPage, newSize)
+            }}
+            className="rounded border bg-background px-2 py-1 text-sm shadow-sm focus:border-primary focus:ring-1 focus:ring-primary"
           >
-            {pageSizeOptions.map((n) => (
-              <option key={n} value={n}>
-                {n}
+            {pageSizes.map((size) => (
+              <option key={size} value={size}>
+                {size} per page
               </option>
             ))}
           </select>
-        </label>
+        )}
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onPageChange(safePage - 1, pageSize)}
+            disabled={safePage <= 1}
+            className="flex items-center gap-1 rounded px-2 py-1 text-sm text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+          >
+            ←
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter((p) => {
+              // Show first, last, current, and neighbors
+              if (totalPages <= 7) return true
+              if (p === 1 || p === totalPages) return true
+              if (Math.abs(p - safePage) <= 1) return true
+              return false
+            })
+            .map((p, idx, arr) => {
+              // Add ellipsis between gaps
+              if (idx > 0) {
+                const prev = arr[idx - 1]
+                if (p - prev > 1) {
+                  return (
+                    <span key={`ellipsis-${p}`} className="px-1 text-muted-foreground">
+                      …
+                    </span>
+                  )
+                }
+              }
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => onPageChange(p, pageSize)}
+                  aria-current={p === safePage ? "page" : undefined}
+                  className={`min-w-[32px] rounded px-2 py-1 text-sm text-center ${
+                    p === safePage
+                      ? "bg-[#d1d1d1] font-medium text-[#202124]"
+                      : "text-[#1a0dab] hover:bg-[#f1f3f4]"
+                  }`}
+                >
+                  {p}
+                </button>
+              )
+            })}
+          <button
+            type="button"
+            onClick={() => onPageChange(safePage + 1, pageSize)}
+            disabled={safePage >= totalPages}
+            className="flex items-center gap-1 rounded px-2 py-1 text-sm text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+          >
+            →
+          </button>
+        </div>
+      )}
     </div>
   )
 }

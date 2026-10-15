@@ -3,7 +3,7 @@
 // Layout split into permission groups (Dashboard / Users / Roles / etc.)
 // so an admin can see what surface area they're granting at a glance.
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -37,22 +37,33 @@ export function RoleModal({
   onClose,
   onSaved,
 }: RoleModalProps) {
-  const [name, setName] = useState("")
-  const [description, setDescription] = useState("")
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
+  const [name, setName] = useState(initialRole?.name ?? "")
+  const [description, setDescription] = useState(initialRole?.description ?? "")
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
+    new Set(initialRole?.permissions.map((p) => p.key) ?? []),
+  )
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    if (!open) return
-    setName(initialRole?.name ?? "")
-    setDescription(initialRole?.description ?? "")
-    setSelectedKeys(
-      new Set(initialRole?.permissions.map((p) => p.key) ?? []),
-    )
-    setError(null)
-    setSaving(false)
-  }, [open, initialRole])
+  // Reset the form when the modal opens with a different role. Adjusting
+  // state during render (rather than in an effect) is the React-endorsed
+  // pattern for "reset state when a prop changes" and avoids the extra
+  // render pass react-hooks/set-state-in-effect warns about.
+  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevRole, setPrevRole] = useState(initialRole)
+  if (open !== prevOpen || initialRole !== prevRole) {
+    setPrevOpen(open)
+    setPrevRole(initialRole)
+    if (open) {
+      setName(initialRole?.name ?? "")
+      setDescription(initialRole?.description ?? "")
+      setSelectedKeys(
+        new Set(initialRole?.permissions.map((p) => p.key) ?? []),
+      )
+      setError(null)
+      setSaving(false)
+    }
+  }
 
   const groups = groupPermissions(permissions)
   const permIDByKey = new Map(permissions.map((p) => [p.key, p.id]))

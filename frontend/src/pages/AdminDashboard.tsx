@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ApiError, dashboardApi } from "@/lib/api"
 import type { DashboardSummary } from "@/lib/types"
-import { useAuth } from "@/context/AuthContext"
+import { useAuth } from "@/context/auth-context"
 
 function fmtRelative(input: string): string {
   try {
@@ -39,31 +39,43 @@ export default function AdminDashboard() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(canView)
 
-  const refresh = useCallback(async () => {
-    if (!canView) {
-      setSummary(null)
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError(null)
-    try {
-      const resp = await dashboardApi.summary()
-      setSummary(resp.summary)
-    } catch (e) {
-      setError(
-        e instanceof ApiError
-          ? `${e.message} (HTTP ${e.status})`
-          : "Failed to load dashboard data",
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [canView])
+  // The effect owns the fetch (inline async IIFE) so no setState runs
+  // synchronously during the effect (react-hooks/set-state-in-effect). The
+  // initial `loading` state already reflects `canView`, so the no-permission
+  // case needs no state writes at all. Refresh bumps a nonce to re-run it.
+  const [reloadNonce, setReloadNonce] = useState(0)
 
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    if (!canView) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const resp = await dashboardApi.summary()
+        if (cancelled) return
+        setSummary(resp.summary)
+        setError(null)
+      } catch (e) {
+        if (cancelled) return
+        setError(
+          e instanceof ApiError
+            ? `${e.message} (HTTP ${e.status})`
+            : "Failed to load dashboard data",
+        )
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [canView, reloadNonce])
+
+  // Event-scope refresh: showing the spinner is fine here (not an effect).
+  const refresh = useCallback(() => {
+    setLoading(true)
+    setError(null)
+    setReloadNonce((n) => n + 1)
+  }, [])
 
   const resourceTypes = summary?.resources?.by_type ?? {}
   const totalContent =

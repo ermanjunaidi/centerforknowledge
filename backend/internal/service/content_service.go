@@ -22,6 +22,12 @@ func NewContentService(contentRepo *repository.ContentRepository) *ContentServic
 	return &ContentService{contentRepo: contentRepo}
 }
 
+// trimScholarField normalizes an optional scholar metadata string: blank
+// becomes the zero value so the column never stores whitespace-only noise.
+func trimScholarField(s string) string {
+	return strings.TrimSpace(s)
+}
+
 // slugify converts an arbitrary title/name into a URL-safe slug.
 func slugify(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
@@ -321,6 +327,8 @@ var ResourceTypes = map[string]bool{
 }
 
 // CreateResourceInput is the payload accepted by POST /api/content/resources.
+// Kolom scholar metadata diisi data asli artikel jurnal (research); untuk konten
+// non-jurnal boleh kosong.
 type CreateResourceInput struct {
 	Title         string     `json:"title"`
 	Slug          string     `json:"slug"`
@@ -328,6 +336,12 @@ type CreateResourceInput struct {
 	Summary       string     `json:"summary"`
 	Featured      bool       `json:"featured"`
 	PublishedDate *time.Time `json:"published_date"`
+	Authors       string     `json:"authors"`
+	Journal       string     `json:"journal"`
+	DOI           string     `json:"doi"`
+	SourceURL     string     `json:"source_url"`
+	Citations     int        `json:"citations"`
+	VersionsCount int        `json:"versions_count"`
 	TopicID       *uint      `json:"topic_id"`
 }
 
@@ -340,6 +354,12 @@ type UpdateResourceInput struct {
 	Featured           *bool      `json:"featured"`
 	PublishedDate      *time.Time `json:"published_date"`
 	ClearPublishedDate bool       `json:"clear_published_date"`
+	Authors            *string    `json:"authors"`
+	Journal            *string    `json:"journal"`
+	DOI                *string    `json:"doi"`
+	SourceURL          *string    `json:"source_url"`
+	Citations          *int       `json:"citations"`
+	VersionsCount      *int       `json:"versions_count"`
 	TopicID            *uint      `json:"topic_id"`
 }
 
@@ -380,6 +400,12 @@ func (s *ContentService) CreateResource(input *CreateResourceInput) (*models.Res
 		Summary:       input.Summary,
 		Featured:      input.Featured,
 		PublishedDate: input.PublishedDate,
+		Authors:       trimScholarField(input.Authors),
+		Journal:       trimScholarField(input.Journal),
+		DOI:           trimScholarField(input.DOI),
+		SourceURL:     trimScholarField(input.SourceURL),
+		Citations:     input.Citations,
+		VersionsCount: input.VersionsCount,
 		TopicID:       topicID,
 	}
 	if err := s.contentRepo.Create(&resource); err != nil {
@@ -425,6 +451,24 @@ func (s *ContentService) UpdateResource(id uint, input *UpdateResourceInput) (*m
 		resource.PublishedDate = nil
 	} else if input.PublishedDate != nil {
 		resource.PublishedDate = input.PublishedDate
+	}
+	if input.Authors != nil {
+		resource.Authors = trimScholarField(*input.Authors)
+	}
+	if input.Journal != nil {
+		resource.Journal = trimScholarField(*input.Journal)
+	}
+	if input.DOI != nil {
+		resource.DOI = trimScholarField(*input.DOI)
+	}
+	if input.SourceURL != nil {
+		resource.SourceURL = trimScholarField(*input.SourceURL)
+	}
+	if input.Citations != nil {
+		resource.Citations = *input.Citations
+	}
+	if input.VersionsCount != nil {
+		resource.VersionsCount = *input.VersionsCount
 	}
 	if input.TopicID != nil {
 		// topic_id == 0 is the clear sentinel (no topic has id 0).

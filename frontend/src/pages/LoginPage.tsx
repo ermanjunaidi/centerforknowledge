@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { useAuth } from "@/context/AuthContext"
+import { useAuth } from "@/context/auth-context"
 import { Loader2, Eye, EyeOff, Home } from "lucide-react"
 import logocki from "@/assets/ckigroup.svg"
 
@@ -55,7 +55,7 @@ export default function LoginPage() {
         <img src={logocki} alt="CKI" className="h-16 w-auto" />
         <span className="flex flex-col leading-tight">
           <span className="text-sm font-bold uppercase tracking-[0.08em] text-[#7c6d2a]">
-            Center of Knowledge
+            Center For Knowledge
           </span>
           <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8f8e6d]">
             Indonesia

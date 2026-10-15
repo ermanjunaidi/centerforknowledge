@@ -77,6 +77,13 @@ export interface Resource {
   summary: string
   featured: boolean
   published_date: string | null
+  // Scholar metadata (artikel research; kosong untuk konten non-jurnal).
+  authors: string
+  journal: string
+  doi: string
+  source_url: string
+  citations: number
+  versions_count: number
   topic_id: number | null
   topic?: Topic | null
   created_at: string

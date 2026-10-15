@@ -9,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   Search,
   ArrowUpDown,
@@ -22,11 +22,11 @@ import {
 } from "lucide-react"
 import { ApiError, usersApi } from "@/lib/api"
 import type { Role, User } from "@/lib/types"
-import { useAuth } from "@/context/AuthContext"
+import { useAuth } from "@/context/auth-context"
 import { UserModal } from "@/components/UserModal"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { UserExportImportButtons } from "@/components/ImportUserModal"
-import { Pagination } from "@/components/ui/pagination"
+import { PaginationAdvanced } from "@/components/ui/pagination"
 
 interface UsersTableProps {
   roles: Role[]
@@ -69,22 +69,37 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
   const [editTarget, setEditTarget] = useState<User | null>(null)
   const [pendingDelete, setPendingDelete] = useState<User | null>(null)
 
-  const loadUsers = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const resp = await usersApi.list()
-      setUsers(resp.users ?? [])
-    } catch (e) {
-      const msg = e instanceof ApiError ? e.message : "Failed to load users"
-      setError(msg)
-    } finally {
-      setLoading(false)
-    }
-  }
+  // The mount effect owns the fetch (inline async IIFE): every setState runs
+  // after an await, so it never triggers a synchronous setState during the
+  // effect (react-hooks/set-state-in-effect). Manual refreshes bump a nonce
+  // to re-run the same effect instead of duplicating the fetch logic.
+  const [reloadNonce, setReloadNonce] = useState(0)
 
   useEffect(() => {
-    void loadUsers()
+    let cancelled = false
+    void (async () => {
+      try {
+        const resp = await usersApi.list()
+        if (cancelled) return
+        setUsers(resp.users ?? [])
+        setError(null)
+      } catch (e) {
+        if (cancelled) return
+        const msg = e instanceof ApiError ? e.message : "Failed to load users"
+        setError(msg)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [reloadNonce])
+
+  const reloadUsers = useCallback(() => {
+    setLoading(true)
+    setError(null)
+    setReloadNonce((n) => n + 1)
   }, [])
 
   const filtered = useMemo(() => {
@@ -198,8 +213,8 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
     return sorted.slice(start, start + pageSize)
   }, [sorted, safePage, pageSize])
 
-  const handlePageChange = (nextPage: number, nextSize: number) => {
-    if (nextSize !== pageSize) setPageSize(nextSize)
+  const handlePageChange = (nextPage: number, nextSize?: number) => {
+    if (nextSize !== undefined && nextSize !== pageSize) setPageSize(nextSize)
     setPage(nextPage)
   }
 
@@ -220,7 +235,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
             <UserExportImportButtons
               users={users}
               disabled={loading}
-              onImported={() => void loadUsers()}
+              onImported={reloadUsers}
             />
           )}
           {canWrite && (
@@ -390,11 +405,11 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
         </Table>
       </div>
 
-      <Pagination
+      <PaginationAdvanced
         total={sorted.length}
         page={page}
         pageSize={pageSize}
-        onChange={handlePageChange}
+        onPageChange={handlePageChange}
         loading={loading}
         itemLabel="users"
       />
@@ -435,14 +450,13 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
 
 function SortButton({
   active,
-  dir: _dir,
+  dir,
   onClick,
   children,
 }: {
   active: boolean
-  // dir is forwarded by callers but currently only the "active" state
-  // affects styling; underscore-prefix silences the unused-var lint
-  // while keeping the prop in the public API for free.
+  // dir drives the arrow orientation: descending (newest first) keeps the
+  // default glyph, ascending flips it so the active sort is visible.
   dir: SortDir
   onClick: () => void
   children: React.ReactNode
@@ -456,7 +470,9 @@ function SortButton({
     >
       {children}
       <ArrowUpDown
-        className={`h-3 w-3 ${active ? "text-foreground" : "text-muted-foreground/60"}`}
+        className={`h-3 w-3 ${active ? "text-foreground" : "text-muted-foreground/60"} ${
+          active && dir === "asc" ? "rotate-180" : ""
+        }`}
       />
     </button>
   )

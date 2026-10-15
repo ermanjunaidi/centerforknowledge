@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useState,
   type ReactNode,
@@ -9,86 +7,18 @@ import {
 
 import { ApiError, authApi, tokenStore, userStore } from "@/lib/api"
 import type { User } from "@/lib/types"
-
-interface AuthContextType {
-  user: User | null
-  token: string | null
-  isAuthenticated: boolean
-  isAdmin: boolean
-  /** True while the initial /me probe is in flight. */
-  hydrating: boolean
-  /** True once a hydrate probe has finished (regardless of result). */
-  hydrated: boolean
-  /** Keeps the user record fresh — call after any admin mutation. */
-  refresh: () => Promise<void>
-  hasPermission: (key: string) => boolean
-  hasRole: (name: string) => boolean
-  setSession: (token: string, user: User) => void
-  clearSession: () => void
-  login: (email: string, password: string) => Promise<void>
-  register: (name: string, email: string, password: string) => Promise<void>
-  logout: () => void
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined)
+import { AuthContext } from "@/context/auth-context"
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null)
-  const [token, setToken] = useState<string | null>(null)
-  const [hydrating, setHydrating] = useState<boolean>(true)
+  // Seed from localStorage during the initial render so the first paint is
+  // already authenticated when a session exists — no effect-driven state
+  // writes needed (react-hooks/set-state-in-effect).
+  const [user, setUser] = useState<User | null>(() => userStore.get())
+  const [token, setToken] = useState<string | null>(() => tokenStore.get())
+  // True until the background /me probe settles. When there is no stored
+  // session there is nothing to probe, so it starts false.
+  const [hydrating, setHydrating] = useState<boolean>(() => !!tokenStore.get())
   const [hydrated, setHydrated] = useState<boolean>(false)
-
-  // ─── Hydrate from localStorage + /api/auth/me probe ────────────────────────
-  // Reading localStorage first keeps the UI snappy on cold load. The /me
-  // probe then guarantees the roles/permissions array mirrors the DB so
-  // admin-side mutations made in another tab become visible without a
-  // manual re-login.
-  useEffect(() => {
-    let cancelled = false
-    const storedToken = tokenStore.get()
-    const storedUser = userStore.get()
-
-    if (!storedToken || !storedUser) {
-      setHydrating(false)
-      setHydrated(true)
-      return
-    }
-    setUser(storedUser)
-    setToken(storedToken)
-    setHydrating(false)
-    setHydrated(true)
-
-    // Probe /me in the background; if it fails (401/expired) we drop the
-    // session so the user is sent back to login on the next navigation.
-    void refreshNow(() => cancelled).then(() => {
-      setHydrated(true)
-    })
-
-    async function refreshNow(isCancelled: () => boolean) {
-      try {
-        const fresh = await authApi.me()
-        if (isCancelled()) return
-        if (fresh && typeof fresh === "object" && "id" in fresh) {
-          const userWithRoles = { ...fresh, roles: fresh.roles ?? [] }
-          setUser(userWithRoles)
-          userStore.set(userWithRoles)
-        } else {
-          clearSession()
-        }
-      } catch (e) {
-        if (isCancelled()) return
-        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
-          clearSession()
-        }
-        // For non-auth errors we keep the cached user — backend may be
-        // temporarily down — so the UI remains usable offline-friendly.
-      }
-    }
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const setSession = useCallback((t: string, u: User) => {
     setToken(t)
@@ -103,6 +33,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tokenStore.clear()
     userStore.clear()
   }, [])
+
+  // ─── Hydrate from localStorage + /api/auth/me probe ────────────────────────
+  // State is already seeded from localStorage above; this effect only
+  // reconciles it against the DB so admin-side role/permission mutations made
+  // in another tab become visible without a manual re-login. Every state write
+  // happens inside the async body (after an await), never synchronously.
+  useEffect(() => {
+    if (!tokenStore.get()) return
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const fresh = await authApi.me()
+        if (cancelled) return
+        if (fresh && typeof fresh === "object" && "id" in fresh) {
+          const userWithRoles = { ...fresh, roles: fresh.roles ?? [] }
+          setUser(userWithRoles)
+          userStore.set(userWithRoles)
+        } else {
+          clearSession()
+        }
+      } catch (e) {
+        if (cancelled) return
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+          clearSession()
+        }
+        // For non-auth errors we keep the cached user — backend may be
+        // temporarily down — so the UI remains usable offline-friendly.
+      } finally {
+        if (!cancelled) {
+          setHydrating(false)
+          setHydrated(true)
+        }
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [clearSession])
 
   const hasPermission = useCallback(
     (key: string) =>
@@ -169,12 +139,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error("useAuth must be used within an AuthProvider")
-  }
-  return context
 }
