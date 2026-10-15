@@ -292,9 +292,7 @@ export default function LandingPage() {
                   {item.label}
                 </Link>
               ))}
-              <div className="mt-2 flex flex-col gap-2 border-t border-[#e5e0d2] pt-3">
-                
-              <div className="flex gap-2 border-t border-[#e5e0d2] pt-3">
+              <div className="mt-2 flex gap-2 border-t border-[#e5e0d2] pt-3">
                 {isAuthenticated ? (
                   <Link
                     to="/admin"
