@@ -1,25 +1,72 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router"
-import { Loader2, Menu, Search, X } from "lucide-react"
-import logocki from "@/assets/ckigroup.svg"
+import { Loader2 } from "lucide-react"
+import logocki from "@/assets/logocki.jpeg"
 import { useAuth } from "@/context/auth-context"
 import { ApiError, siteApi } from "@/lib/api"
-import type { Initiative, Resource, ResourceType, SiteBundle, Topic } from "@/lib/types"
+import type { NavLinkItem, Resource, ResourceType, SiteBundle } from "@/lib/types"
+import { GEAR_PATH } from "./landingIcons"
+import "./landing.css"
 
 // Landing page konten sepenuhnya datang dari database via GET /api/site
 // (site_settings copy + content catalog topics/initiatives/resources/regions).
-// Dulu data di-hardcode di src/data/wriData.ts; sekarang database adalah
-// satu-satunya sumber — rubah lewat admin Content atau SQL untuk update.
+// Tampilan mengikuti desain "ckigroup new" (markup + stylesheet tema
+// di public/assets/css). Stylesheet itu global dan berat, jadi hanya dipasang
+// selama halaman ini ter-mount supaya tidak bentrok dengan Tailwind di
+// halaman admin/login.
 
-// Palette extracted from the live CKI site + "halaman depan" design mockup.
-// Colors used inline: olive dark #303e2c, gold #bdbd45, deep olive #7c6d2a,
-// muted olive #8f8e6d, cream #f4f0e4, ink #1a1a1a, footer #303030.
-// Item navbar utama taut ke halaman masing-masing (placeholder sementara).
+const LANDING_STYLESHEETS = [
+  "/assets/css/site-1.css",
+  "/assets/css/site-2.css",
+  "/assets/css/site-3.css",
+  "/assets/css/site-4.css",
+  "/assets/css/fonts.css",
+]
 
 const RESOURCE_TYPE_LABELS: Partial<Record<ResourceType, string>> = {
   insights: "Insights",
   research: "Research",
   technical_perspectives: "Technical Perspectives",
+}
+
+const HOW_YOU_CAN_HELP_FALLBACK = {
+  title: "How You Can Help",
+  description:
+    "CKI relies on the generosity of donors like you to turn research into action. You can support our work by making a gift today or exploring other ways to give.",
+}
+
+const CLOSE_ICON_PATH =
+  "M23 20.168l-8.185-8.187 8.185-8.174-2.832-2.807-8.182 8.179-8.176-8.179-2.81 2.81 8.186 8.196-8.186 8.184 2.81 2.81 8.203-8.192 8.18 8.192z"
+
+// Dipasang hanya setelah data landing ada: skeleton & halaman error memakai
+// Tailwind dan akan berantakan bila tertimpa stylesheet tema.
+function useLandingStylesheets(enabled: boolean): boolean {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    if (!enabled) return
+    let pending = LANDING_STYLESHEETS.length
+    const done = () => {
+      pending -= 1
+      if (pending === 0) setReady(true)
+    }
+    // Disisipkan di awal <head> (bukan di akhir) supaya landing.css tetap
+    // menang saat spesifisitasnya sama, sama seperti urutan di desain aslinya.
+    const anchor = document.head.firstChild
+    const links = LANDING_STYLESHEETS.map((href) => {
+      const link = document.createElement("link")
+      link.rel = "stylesheet"
+      link.href = href
+      link.onload = done
+      link.onerror = done
+      document.head.insertBefore(link, anchor)
+      return link
+    })
+    return () => {
+      links.forEach((link) => link.remove())
+      setReady(false)
+    }
+  }, [enabled])
+  return ready
 }
 
 function fmtDateId(input: string | null): string {
@@ -33,62 +80,77 @@ function fmtDateId(input: string | null): string {
   }).format(d)
 }
 
-function tileTopics(topics: Topic[]): Topic[] {
-  return topics.filter((t) => t.display === "tile")
-}
-
-function linkTopics(topics: Topic[]): Topic[] {
-  return topics.filter((t) => t.display === "link")
-}
-
-function projectDescription(item: Initiative): string {
-  return item.tagline
-}
-
 function resourceLabel(item: Resource): string {
   return RESOURCE_TYPE_LABELS[item.resource_type] ?? item.resource_type
 }
 
-function Logo({ white = false, siteName }: { white?: boolean; siteName: string }) {
+function resourceHref(item: Resource): string | null {
+  return item.resource_type === "research" && item.slug ? `/research/${item.slug}` : null
+}
+
+// Link internal lewat react-router, eksternal / tanpa href pakai <a> biasa.
+function SiteLink({
+  href,
+  className,
+  children,
+  onClick,
+}: {
+  href?: string | null
+  className?: string
+  children: React.ReactNode
+  onClick?: () => void
+}) {
+  if (href && href.startsWith("/") && !href.startsWith("/api/")) {
+    return (
+      <Link to={href} className={className} onClick={onClick}>
+        {children}
+      </Link>
+    )
+  }
   return (
-    <div className="flex cursor-default items-center gap-2">
-      <img
-        src={logocki}
-        alt={siteName}
-        className={white
-          ? "h-20 w-auto rounded-sm bg-white p-1"
-          : "h-16 w-auto"}
-      />
-      <div className="flex flex-col items-start leading-tight text-left">
-        <span
-          className={
-            white
-              ? "text-[11px] font-bold uppercase tracking-[0.08em] text-white"
-              : "text-[11px] font-bold uppercase tracking-[0.08em] text-[#7c6d2a]"
-          }
-        >
-          Center For Knowledge
-        </span>
-        <span
-          className={
-            white
-              ? "text-[10px] font-semibold uppercase tracking-[0.12em] text-[#d8d5c8]"
-              : "text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8f8e6d]"
-          }
-        >
-          Indonesia
-        </span>
-      </div>
-    </div>
+    <a
+      href={href || undefined}
+      className={className}
+      onClick={onClick}
+      target={href ? "_blank" : undefined}
+      rel={href ? "noopener noreferrer" : undefined}
+    >
+      {children}
+    </a>
   )
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function Logo({ siteName, subClass = "site-logo-cki-sub" }: { siteName: string; subClass?: string }) {
   return (
-    <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-bold uppercase tracking-[0.14em] text-[#7c6d2a] sm:text-xl">
-      <span className="h-px w-8 bg-[#bdbd45]" />
-      {children}
-    </h2>
+    <Link to="/" rel="home" className="site-logo site-logo-cki">
+      <img className="logo-cki-mark" src={logocki} alt={siteName} />
+      <span className="site-logo-cki-text">
+        <span className="site-logo-cki-title">Center for Knowledge</span>
+        <span className={subClass}>Indonesia</span>
+      </span>
+    </Link>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="#ffffff">
+      <path d={CLOSE_ICON_PATH} />
+    </svg>
+  )
+}
+
+function LinkList({ items }: { items: NavLinkItem[] }) {
+  return (
+    <ul className="menu">
+      {items.map((item) => (
+        <li key={item.label} className="menu-item">
+          <span className="menu-item-title">
+            <SiteLink href={item.href}>{item.label}</SiteLink>
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -123,9 +185,11 @@ export default function LandingPage() {
   const { isAuthenticated } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [filterOpen, setFilterOpen] = useState(false)
   const [bundle, setBundle] = useState<SiteBundle | null>(null)
   const [error, setError] = useState<string | null>(null)
   const bundleRef = useRef<SiteBundle | null>(null)
+  const stylesReady = useLandingStylesheets(bundle !== null && error === null)
 
   const load = useCallback(() => {
     siteApi
@@ -161,541 +225,612 @@ export default function LandingPage() {
   if (error) {
     return <LandingError message={error} onRetry={load} />
   }
-  if (!bundle) {
+  if (!bundle || !stylesReady) {
     return <LandingSkeleton />
   }
 
   const settings = bundle.settings
   const site = settings.site
+  const navPrimary = settings["nav.primary"] ?? []
+  const navSecondary = settings["nav.secondary"] ?? []
   const donate = settings["nav.donate"]
+  const filterTopics = settings["nav.filter_topics"] ?? []
   const whatWeDo = settings["home.what_we_do"]
   const projectsIntro = settings["home.projects_intro"]
   const globalReach = settings["home.global_reach"]
   const howYouCanHelp = settings["home.how_you_can_help"]
   const stayInformed = settings["home.stay_informed"]
   const footer = settings.footer
+  const topics = bundle.topics ?? []
+  const tileTopics = topics.filter((t) => t.display === "tile")
+  const linkTopics = topics.filter((t) => t.display === "link")
+  const resources = bundle.resources ?? []
+  const heroFeatured = resources.filter((r) => r.featured).slice(0, 2)
+  const ourWorkGroups: [string, NavLinkItem[]][] = [
+    ["Regions", footer.regions ?? []],
+    ["Topics", footer.topics ?? []],
+    ["Centers", footer.centers ?? []],
+  ]
+  // Nav sekunder di header desain ini hanya muat dua item, jadi link akun
+  // (Sign In / Dashboard) tampil di menu hamburger.
+  const authLinks: NavLinkItem[] = isAuthenticated
+    ? [{ label: "Dashboard", href: "/admin" }]
+    : [
+        { label: "Sign In", href: "/login" },
+        { label: "Get Started", href: "/register" },
+      ]
 
   return (
-    <div className="flex min-h-svh flex-col bg-white font-sans text-[#1a1a1a] antialiased">
-            {/* ── Header. Hidden on phones
-          where those links live in the hamburger menu. */}
-
-
+    <main className="dialog-off-canvas-main-canvas landing-root">
       {/* ── Header ─────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 border-b border-[#e5e0d2] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-[96px] max-w-[1390px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Logo siteName={site.name} />
+      {/* Class show-tray / show dulu dipasang oleh JS tema asli; tanpa itu tray
+          search & filter tetap tersembunyi di luar layar. */}
+      <div id="tray-nav-wrapper" className={searchOpen || filterOpen ? "show-tray" : undefined}>
+        <div id="tray-nav-canvas">
+          <header>
+            <div className="container header-wrapper">
+              <div className="region region-primary-nav">
+                <div className="block block-system block-system-branding-block">
+                  <Logo siteName={site.name} subClass="site-logo-cki-title" />
+                </div>
+                <nav role="navigation" aria-label="Main navigation" className="block block-menu navigation menu--main">
+                  <div className="menu-wrapper">
+                    <ul className="menu">
+                      {navPrimary.map((item) => (
+                        <li key={item.label} className="menu-item menu-item--collapsed">
+                          <SiteLink href={item.href}>{item.label}</SiteLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </nav>
+              </div>
 
-          <nav className="hidden items-center gap-7 xl:flex">
-            {(settings["nav.primary"] ?? []).map((item) => (
-              <Link
-                key={item.label}
-                to={item.href}
-                className="text-[15px] font-semibold text-[#4a4a4a] transition-colors hover:text-[#7c6d2a]"
-              >
-                {item.label}
-              </Link>
-            ))}
-            <span className="h-5 w-px bg-[#e5e0d2]" />
-            {(settings["nav.secondary"] ?? []).map((item) => (
-              <Link
-                key={item.label}
-                to={item.href}
-                className="text-[15px] font-semibold text-[#4a4a4a] transition-colors hover:text-[#7c6d2a]"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
+              <div className="header-right">
+                <div className="region region-secondary-nav">
+                  <nav role="navigation" aria-label="Secondary navigation" className="block block-menu navigation menu--secondary">
+                    <ul className="menu">
+                      {navSecondary.map((item) => (
+                        <li key={item.label} className="menu-item">
+                          <SiteLink href={item.href}>{item.label}</SiteLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
+                  {donate ? (
+                    <nav role="navigation" aria-label="Donate" className="block block-menu navigation menu--donate">
+                      <ul className="menu">
+                        <li className="menu-item">
+                          <SiteLink href={donate.href}>{donate.label}</SiteLink>
+                        </li>
+                      </ul>
+                    </nav>
+                  ) : null}
+                </div>
 
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              aria-label="Search"
-              onClick={() => setSearchOpen(!searchOpen)}
-              className="hidden h-10 w-10 cursor-pointer items-center justify-center text-[#4a4a4a] hover:text-[#7c6d2a] lg:flex"
-            >
-              <Search className="h-5 w-5" />
-            </button>
-            {isAuthenticated ? (
-              <Link
-                to="/admin"
-                className="hidden rounded-sm border border-[#7c6d2a] px-4 py-2 text-sm font-bold text-[#7c6d2a] transition-colors hover:bg-[#7c6d2a] hover:text-white lg:inline-block"
-              >
-                Dashboard
-              </Link>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="hidden text-sm font-bold text-[#7c6d2a] transition-colors hover:text-[#1a1a1a] lg:inline-block"
+                <button
+                  type="button"
+                  className="tray-toggle search-toggle"
+                  aria-label="Toggle Search Menu"
+                  title="Search Menu"
+                  onClick={() => {
+                    setSearchOpen(!searchOpen)
+                    setFilterOpen(false)
+                  }}
                 >
-                  Sign In
-                </Link>
-                <Link
-                  to="/register"
-                  className="hidden rounded-sm border border-[#bdbd45] bg-[#bdbd45]/10 px-4 py-2 text-sm font-bold text-[#7c6d2a] transition-colors hover:bg-[#bdbd45]/25 lg:inline-block"
-                >
-                  Get Started
-                </Link>
-              </>
-            )}
-            <span className="hidden cursor-default rounded-sm bg-[#7c6d2a] px-4 py-2 text-sm font-bold text-white lg:inline-block">
-              {donate.label}
-            </span>
-            <button
-              type="button"
-              className="-mr-2 cursor-pointer rounded-sm p-2 transition-colors hover:bg-[#f4f0e4] xl:hidden"
-              onClick={() => setMobileOpen(!mobileOpen)}
-              aria-label="Toggle menu"
-              aria-expanded={mobileOpen}
-            >
-              {mobileOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-            </button>
-          </div>
-        </div>
+                  <svg viewBox="0 0 18 19" version="1.1" xmlns="http://www.w3.org/2000/svg">
+                    <g transform="translate(1 1)" strokeWidth="2" fill="none" fillRule="evenodd">
+                      <circle cx="7.69047619" cy="7.69047619" r="7.69047619" shapeRendering="geometricPrecision" />
+                      <path strokeLinecap="square" d="M13 14l2.3998058 2.3998058" shapeRendering="geometricPrecision" />
+                    </g>
+                  </svg>
+                </button>
 
-        {searchOpen && (
-          <div className="border-t border-[#e5e0d2] bg-white">
-            <div className="mx-auto flex max-w-[1390px] items-center gap-3 px-4 py-4 sm:px-6 lg:px-8">
-              <Search className="h-5 w-5 text-[#8f8e6d]" />
-              <input
-                type="search"
-                placeholder="Search…"
-                className="flex-1 bg-transparent text-base outline-none placeholder:text-[#b8b5a6]"
-                autoFocus
-              />
+                <button
+                  type="button"
+                  className="tray-toggle filter-toggle"
+                  aria-label="Toggle filter Menu"
+                  title="Filter Menu"
+                  onClick={() => {
+                    setFilterOpen(!filterOpen)
+                    setSearchOpen(false)
+                  }}
+                >
+                  <span className="filter-icon">
+                    <svg width="22px" height="24px" viewBox="0 0 22 24" version="1.1" xmlns="http://www.w3.org/2000/svg">
+                      <g stroke="none" strokeWidth="1" fill="none" fillRule="evenodd">
+                        <g transform="translate(-194.000000, -186.000000)" strokeWidth="2">
+                          <g transform="translate(195.018833, 187.000000)">
+                            <path d={GEAR_PATH} />
+                          </g>
+                        </g>
+                      </g>
+                    </svg>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="menu-toggle"
+                  aria-label="Open mobile menu"
+                  title="Menu Toggle"
+                  onClick={() => setMobileOpen(!mobileOpen)}
+                >
+                  <div className="ts-menu-toggle-wrapper">
+                    <span></span>
+                  </div>
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          </header>
 
-        {mobileOpen && (
-          <div className="border-t border-[#e5e0d2] bg-white px-4 py-4 xl:hidden">
-            <div className="flex cursor-default flex-col gap-3">
-              {(settings["nav.primary"] ?? []).map((item) => (
-                <Link
-                  key={item.label}
-                  to={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="text-sm font-semibold text-[#1a1a1a]"
-                >
-                  {item.label}
-                </Link>
-              ))}
-              {(settings["nav.secondary"] ?? []).map((item) => (
-                <Link
-                  key={item.label}
-                  to={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="text-sm font-semibold text-[#4a4a4a]"
-                >
-                  {item.label}
-                </Link>
-              ))}
-              <div className="mt-2 flex gap-2 border-t border-[#e5e0d2] pt-3">
-                {isAuthenticated ? (
-                  <Link
-                    to="/admin"
+          {/* ── Mobile / hamburger menu ─────────────────────────── */}
+          {/* CSS tema menyembunyikan menu (visibility: hidden) kecuali ada class
+              "expanded" — dulu dipasang oleh JS tema asli. */}
+          <div
+            className={mobileOpen ? "mobile-menu-target expanded" : "mobile-menu-target"}
+            style={{ display: mobileOpen ? "block" : "none" }}
+          >
+            <div className="ts-mobile-menu__wrapper">
+              <div className="region region-hamburger-nav container">
+                <div className="hamburger-header">
+                  <Logo siteName={site.name} />
+                  {donate ? (
+                    <div className="donate-menu">
+                      <ul className="menu">
+                        <li className="menu-item">
+                          <SiteLink href={donate.href}>{donate.label}</SiteLink>
+                        </li>
+                      </ul>
+                    </div>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="mega_menu_close"
+                    aria-label="Close Mega Menu"
                     onClick={() => setMobileOpen(false)}
-                    className="flex-1 rounded-sm bg-[#7c6d2a] px-4 py-2 text-center text-sm font-bold text-white"
                   >
-                    Dashboard
-                  </Link>
-                ) : (
-                  <>
-                    <Link
-                      to="/login"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex-1 rounded-sm border border-[#7c6d2a] px-4 py-2 text-center text-sm font-bold text-[#7c6d2a]"
-                    >
-                      Sign In
-                    </Link>
-                    <Link
-                      to="/register"
-                      onClick={() => setMobileOpen(false)}
-                      className="flex-1 rounded-sm bg-[#7c6d2a] px-4 py-2 text-center text-sm font-bold text-white"
-                    >
-                      Get Started
-                    </Link>
-                  </>
-                )}
+                    <CloseIcon />
+                  </button>
+                </div>
+                <div className="hamburger-content">
+                  <nav role="navigation" aria-label="Quick Links" className="block block-menu navigation menu--quick-links margin-bottom-md">
+                    <div className="menu-wrapper">
+                      <ul className="menu">
+                        <li className="menu-item">
+                          <span>Quick Links</span>
+                        </li>
+                        {[...authLinks, ...(settings["nav.quick"] ?? [])].map((item) => (
+                          <li key={item.label} className="menu-item">
+                            <SiteLink
+                              href={item.href}
+                              className={item.button ? "button small" : ""}
+                              onClick={() => setMobileOpen(false)}
+                            >
+                              {item.label}
+                            </SiteLink>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </nav>
+
+                  <nav role="navigation" aria-label="Main navigation" className="block block-menu navigation menu--main">
+                    <ul className="menu">
+                      {[...navPrimary, ...navSecondary].map((item) => (
+                        <li key={item.label} className="menu-item menu-item--collapsed">
+                          <SiteLink href={item.href} onClick={() => setMobileOpen(false)}>
+                            {item.label}
+                          </SiteLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </nav>
+
+                  {footer.ourWork ? (
+                    <nav role="navigation" aria-label="Our Work" className="block block-menu navigation menu--footer-secondary">
+                      <ul className="menu">
+                        <li className="menu-item menu-item--expanded">
+                          <span className="menu-item-title">
+                            <SiteLink href={footer.ourWork.href} className="flexible-row-submenu">
+                              {footer.ourWork.label}
+                            </SiteLink>
+                          </span>
+                          <ul className="menu">
+                            {ourWorkGroups
+                              .filter(([, items]) => items.length > 0)
+                              .map(([group, items]) => (
+                                <li key={group} className="menu-item menu-item--expanded">
+                                  <span className="menu-item-title">
+                                    <span>{group}</span>
+                                  </span>
+                                  <LinkList items={items} />
+                                </li>
+                              ))}
+                          </ul>
+                        </li>
+                      </ul>
+                    </nav>
+                  ) : null}
+                </div>
               </div>
             </div>
           </div>
-        )}
-      </header>
 
-      {/* ── Hero — putih sesuai mockup (bukan pita krem) ────────── */}
-      <section className="bg-white">
-        <div className="mx-auto max-w-[1390px] px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-16">
-          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#7c6d2a]">
-            {site.heroIntro}
-          </p>
-          <h1 className="mt-4 max-w-3xl font-serif text-3xl font-semibold leading-tight text-[#1a1a1a] sm:text-4xl lg:text-[2.75rem]">
-            {site.heroTitleStart}
-            <span className="text-[#7c6d2a]">{site.heroTitleLink}</span>
-            {site.heroTitleEnd}
-          </h1>
-        </div>
-      </section>
-
-      {/* ── What We Do + Topics ────────────────────────────────── */}
-      <section id="topics" className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
-        <SectionLabel>Apa Yang Kita Lakukan</SectionLabel>
-        <p className="mt-5 max-w-4xl text-lg leading-relaxed text-[#4a4a4a] sm:text-xl">
-          {whatWeDo}
-        </p>
-        <div className="mt-8 grid cursor-default grid-cols-1 gap-4 sm:grid-cols-3">
-          {tileTopics(bundle.topics ?? []).map((topic) => (
+          {/* ── Search / filter tray ────────────────────────────── */}
+          <div id="tray-nav">
             <div
-              key={topic.name}
-              className="relative flex h-52 flex-col justify-end overflow-hidden rounded-md bg-[#f4f0e4]"
+              className="region region-CKIn-custom"
+              style={{ display: searchOpen || filterOpen ? "block" : "none" }}
             >
-              {topic.image ? (
-                <img
-                  src={topic.image}
-                  alt={topic.alt}
-                  loading="lazy"
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-              ) : null}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-              <span className="relative p-4 text-lg font-bold text-white">
-                {topic.name}
-              </span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-5 flex cursor-default flex-wrap items-center gap-x-5 gap-y-2 border-t border-[#e5e0d2] pt-4">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#8f8e6d]">
-            Other Topics
-          </span>
-          {linkTopics(bundle.topics ?? []).map((topic) => (
-            <span
-              key={topic.name}
-              className="text-sm font-semibold text-[#7c6d2a]"
-            >
-              {topic.name}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      {/* ── Projects ───────────────────────────────────────────── */}
-      <section id="initiatives" className="bg-[#f4f0e4]">
-        <div className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
-          <SectionLabel>Program &amp; Inisiatif</SectionLabel>
-          <p className="mt-5 max-w-4xl text-lg font-medium leading-relaxed text-[#4a4a4a] sm:text-xl">
-            {projectsIntro}
-          </p>
-          <div className="mt-8 grid cursor-default gap-6 sm:grid-cols-2">
-            {(bundle.initiatives ?? []).map((item) => (
-              <div
-                key={item.title}
-                className="flex flex-col overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-[#e5e0d2]"
-              >
-                <div className="overflow-hidden">
-                  {item.image ? (
-                    <img
-                      src={item.image}
-                      alt={item.alt}
-                      loading="lazy"
-                      className="h-44 w-full object-cover sm:h-48"
-                    />
-                  ) : (
-                    <div className="flex h-44 w-full items-center justify-center bg-[#f4f0e4] sm:h-48">
-                      <span className="text-2xl font-bold uppercase tracking-[0.2em] text-[#bdbd45]">
-                        CKI
-                      </span>
+              {filterOpen && (
+                <div className="block block-CKI-filter">
+                  <div className="filter-tray tray-contents content-side-padding show">
+                    <div className="header">
+                      <h2 className="h2 white">Filter Your Site Experience by Topic</h2>
+                      <p className="white">
+                        Applying the filters below will filter all articles, data, insights and
+                        projects by the topic area you select.
+                      </p>
                     </div>
-                  )}
+                    <ul>
+                      {filterTopics.map((f) => (
+                        <li key={f.label}>
+                          <SiteLink href={f.href} className="sitewide-content-filter white h4">
+                            {f.label}{" "}
+                            <span className="filter-description italic-tiny black">
+                              filter site by {f.label}
+                            </span>
+                          </SiteLink>
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      className="tray-nav__close"
+                      aria-label="Close Filter Menu"
+                      onClick={() => setFilterOpen(false)}
+                    >
+                      <CloseIcon />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex flex-1 flex-col p-5">
-                  <h3 className="text-lg font-bold leading-snug text-[#1a1a1a]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 flex-1 text-sm leading-relaxed text-[#4a4a4a]">
-                    {projectDescription(item)}
+              )}
+              {searchOpen && (
+                <div className="block block-CKI-search">
+                  <div className="search-tray tray-contents show">
+                    <h2 className="h2 white">Search {site.name}</h2>
+                    <p className="tray-nav-description">
+                      Not sure where to find something? Search all of the site's content.
+                    </p>
+                    <form className="single-border" onSubmit={(e) => e.preventDefault()}>
+                      <div className="input-wrapper">
+                        <label htmlFor="landing-search">What can we help you find?</label>
+                        <input className="ghost" type="text" name="keys" id="landing-search" autoFocus />
+                      </div>
+                      <input className="button ghost form" type="submit" value="Search" />
+                    </form>
+                    <button
+                      type="button"
+                      className="tray-nav__close"
+                      aria-label="Close Search Menu"
+                      onClick={() => setSearchOpen(false)}
+                    >
+                      <CloseIcon />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="main-content" className="region region-content">
+        <article className="node">
+          <div className="layout layout--onecol">
+            <div className="layout__region layout__region--content">
+              {/* ── Hero ────────────────────────────────────────── */}
+              <div className="block block-layout-builder">
+                <div className="grid homepage-hero">
+                  <div className="hero-text-area content-side-padding">
+                    <div className="text-formatted field field--name-field-hero-intro">
+                      <p>{site.heroIntro}</p>
+                    </div>
+                    <h1 className="homepage-hero-heading heading-1 hocus-primary mt-0 mb-xs">
+                      {site.heroTitleStart}
+                      <Link to="/research">{site.heroTitleLink}</Link>
+                      {site.heroTitleEnd}
+                    </h1>
+                    <div className="field field--name-field-featured-items field__items">
+                      {(heroFeatured.length > 0 ? heroFeatured : [null, null]).map((item, i) => (
+                        <div key={item?.id ?? `empty-${i}`} className="field__item">
+                          <div className="display-type-title node ds-1col clearfix">
+                            <div className="field field-name-field-type">
+                              {item ? resourceLabel(item) : null}
+                            </div>
+                            <div className="field field-name-node-title">
+                              <h3>
+                                {item ? (
+                                  <SiteLink href={resourceHref(item)}>{item.title}</SiteLink>
+                                ) : null}
+                              </h3>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── What We Do + Topics ─────────────────────────── */}
+              <div id="topics" className="block-CKI-topics container grid unfriendly-block columns-25-75">
+                <h2 className="h3 layout__region layout__region--header top-border-thick margin-bottom-md">
+                  Apa Yang kita lakukan
+                </h2>
+                <div className="layout__region layout__region--listing">
+                  <div className="intro margin-bottom-md">{whatWeDo}</div>
+                  <div className="program-center-wrapper">
+                    {tileTopics.map((t) => (
+                      <div key={t.id} className="views-row">
+                        <Link to="/research">{t.name}</Link>{" "}
+                        {t.image ? (
+                          <img loading="lazy" src={t.image} width="240" height="220" alt={t.alt} />
+                        ) : null}
+                      </div>
+                    ))}
+                    <div className="views-row centers-block">
+                      <h3 className="view-title">Other Topics</h3>
+                      {linkTopics.map((t) => (
+                        <div key={t.id} className="views-row">
+                          <Link to="/research">{t.name}</Link>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Projects ────────────────────────────────────── */}
+              <div
+                id="initiatives"
+                className="block-content--type-narrative-taxonomy block--views-block--homepage-projects--cards block block-layout-builder"
+              >
+                <div className="unfriendly-block">
+                  <div className="grid top-border-thick">
+                    <div className="narrative-taxonomy">
+                      <p>{projectsIntro}</p>
+                    </div>
+                  </div>
+                  <div className="content grid">
+                    <div className="layout__region--listing">
+                      <div className="card-listing content-listing view view-homepage-projects">
+                        <div className="view-content">
+                          <div className="item-list">
+                            <ul className="listing-items">
+                              {(bundle.initiatives ?? []).map((p) => (
+                                <li key={p.id}>
+                                  <div className="project_detail">
+                                    <div className="display-card ds-1col clearfix card">
+                                      <div className="card-image">
+                                        {p.image ? (
+                                          <img loading="lazy" src={p.image} width="463" height="330" alt={p.alt} />
+                                        ) : null}
+                                      </div>
+                                      <div className="card-text">
+                                        <h3 className="teaser-title margin-top-xs">
+                                          <SiteLink href={p.url}>{p.title}</SiteLink>
+                                        </h3>
+                                        <div className="card-teaser-text">
+                                          <div className="secondary">
+                                            <p>{p.tagline}</p>
+                                          </div>
+                                          {p.url ? (
+                                            <>
+                                              <SiteLink href={p.url} className="button small">
+                                                Launch Platform
+                                              </SiteLink>
+                                              <SiteLink href={p.url} className="button small white">
+                                                Visit Project
+                                              </SiteLink>
+                                            </>
+                                          ) : null}
+                                        </div>
+                                        <div className="subtext margin-top-xs top-border-tiny"></div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Global Reach ────────────────────────────────── */}
+              <div id="regions" className="has-white-background-color block block-cki-maps block-cki-region-map-block">
+                <div className="global-reach-layout">
+                  <div className="global-reach-text">
+                    <h2 className="h3 top-border-thick">{globalReach.title}</h2>
+                    <div className="intro">
+                      <p>{globalReach.intro}</p>
+                    </div>
+                  </div>
+                  {globalReach.mapImage ? (
+                    <div className="cki-region-map has-white-background-color">
+                      <img src={globalReach.mapImage} alt={globalReach.mapAlt} />
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              {/* ── Resources ───────────────────────────────────── */}
+              <div id="insights" className="block-content--type-listing-block block--views-block--content-listing--teasers block block-layout-builder">
+                <div className="display-default teasers-content_listing content_listing grid margin-bottom-lg unfriendly-block">
+                  <div className="layout__region layout__region--header top-border-thick margin-bottom-md">
+                    <h2 className="h3 margin-zero">Sumber Daya</h2>
+                  </div>
+                  <div className="layout__region layout__region--listing">
+                    <div className="content-listing desktop-3 view view-content-listing">
+                      <div className="view-content">
+                        <div className="item-list">
+                          <ul className="listing-items">
+                            {resources.slice(0, 3).map((item) => (
+                              <li key={item.id}>
+                                <div className="display-teaser teaser-item">
+                                  <div className="tags topic-tag margin-top-xs">
+                                    {item.topic?.name ? <a>{item.topic.name}</a> : null}
+                                  </div>
+                                  <div className="teaser__inner-wrapper">
+                                    <div className="left-section margin-bottom-xs">
+                                      <h3 className="teaser-title margin-top-xs">
+                                        <SiteLink href={resourceHref(item)}>{item.title}</SiteLink>
+                                      </h3>
+                                      <span className="content-type-region bundle">
+                                        {resourceLabel(item)}
+                                      </span>
+                                      <span className="date-region date">
+                                        {fmtDateId(item.published_date)}
+                                      </span>
+                                    </div>
+                                    <div className="right-section margin-top-xs margin-bottom-xs"></div>
+                                  </div>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      {/* ── Footer ─────────────────────────────────────────────── */}
+      <footer>
+        <div className="region region-footer-top">
+          <div className="container">
+            <div className="footer-padding">
+              <div className="block block-cki-block block-how-you-can-help">
+                <h3 className="h4 white">{howYouCanHelp.title || HOW_YOU_CAN_HELP_FALLBACK.title}</h3>
+                <p>{howYouCanHelp.description || HOW_YOU_CAN_HELP_FALLBACK.description}</p>
+                <ul className="menu">
+                  {howYouCanHelp.cta ? (
+                    <li className="menu-item">
+                      <span className="menu-item-title">
+                        <SiteLink href={howYouCanHelp.ctaHref} className="button small">
+                          {howYouCanHelp.cta}
+                        </SiteLink>
+                      </span>
+                    </li>
+                  ) : null}
+                  {howYouCanHelp.secondary ? (
+                    <li className="menu-item">
+                      <span className="menu-item-title">
+                        <SiteLink href={howYouCanHelp.secondaryHref} className="button small">
+                          {howYouCanHelp.secondary}
+                        </SiteLink>
+                      </span>
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+              <div className="block block-webform block-webform-block grid">
+                <div className="webform-outer">
+                  <h2>{stayInformed.title}</h2>
+                  <form
+                    className="webform-submission-form all-inputs-inline cki-stay-informed-footer"
+                    onSubmit={(e) => e.preventDefault()}
+                  >
+                    <div className="webform-flexbox form-wrapper">
+                      <div className="webform-flex webform-flex--1">
+                        <div className="webform-flex--container">
+                          <div className="input-wrapper form-item form-type-email form-item-email">
+                            <label htmlFor="landing-email" className="form-required">
+                              Email
+                            </label>
+                            <input
+                              type="email"
+                              id="landing-email"
+                              name="email"
+                              size={60}
+                              maxLength={254}
+                              className="form-email required"
+                              required
+                              aria-required="true"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="form-actions form-wrapper">
+                      <input
+                        className="webform-button--submit button button--primary form-submit"
+                        type="submit"
+                        value={stayInformed.submit}
+                      />
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="region-footer">
+          <div className="container">
+            <div className="footer-padding">
+              <div className="footer-logo margin-bottom-md">
+                <Logo siteName={site.name} />
+              </div>
+
+              <div className="region region-footer-left">
+                <nav role="navigation" aria-label="Footer menu - main" className="block block-menu navigation menu--footer-main">
+                  <LinkList items={footer.main ?? []} />
+                </nav>
+                {footer.ourWork ? (
+                  <nav role="navigation" aria-label="Footer menu - secondary" className="block block-menu navigation menu--footer-secondary">
+                    <ul className="menu">
+                      <li className="menu-item menu-item--expanded">
+                        <span className="menu-item-title">
+                          <SiteLink href={footer.ourWork.href} className="flexible-row-submenu">
+                            {footer.ourWork.label}
+                          </SiteLink>
+                        </span>
+                        <ul className="menu">
+                          <li className="menu-item menu-item--expanded">
+                            <span className="menu-item-title">
+                              <span>Regions</span>
+                            </span>
+                            <LinkList items={footer.regions ?? []} />
+                          </li>
+                        </ul>
+                      </li>
+                    </ul>
+                  </nav>
+                ) : null}
+              </div>
+
+              <div className="region region-footer-right">
+                <div className="block block-cki-block block-copyright-block">
+                  <p>
+                    &copy; {new Date().getFullYear()} {site.copyright}
                   </p>
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Global Reach ───────────────────────────────────────── */}
-      <section id="regions" className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid items-center gap-10 lg:grid-cols-2">
-          <div>
-            <SectionLabel>{globalReach.title}</SectionLabel>
-            <p className="mt-4 text-[15px] leading-relaxed text-[#4a4a4a]">
-              {globalReach.intro}
-            </p>
-            <div className="mt-6 flex cursor-default flex-wrap gap-2.5">
-              {(bundle.regions ?? []).map((region) => (
-                <span
-                  key={region.name}
-                  className="rounded-full border border-[#7c6d2a] px-4 py-1.5 text-sm font-semibold text-[#7c6d2a]"
-                >
-                  {region.name}
-                </span>
-              ))}
             </div>
-          </div>
-          <div className="overflow-hidden rounded-lg bg-[#f4f0e4] p-4 ring-1 ring-[#e5e0d2] sm:p-6">
-            <img
-              src={globalReach.mapImage}
-              alt={globalReach.mapAlt}
-              className="h-auto w-full"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* ── Resources ──────────────────────────────────────────── */}
-      <section id="insights" className="bg-[#f4f0e4]">
-        <div className="mx-auto max-w-[1390px] px-4 py-14 sm:px-6 lg:px-8">
-          <SectionLabel>Sumber Daya</SectionLabel>
-          <div className="mt-6 grid cursor-default gap-5 md:grid-cols-3">
-            {(bundle.resources ?? []).slice(0, 3).map((item) => (
-              <div
-                key={item.title}
-                className="flex flex-col rounded-lg bg-white p-5 shadow-sm ring-1 ring-[#e5e0d2]"
-              >
-                {item.topic?.name ? (
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#7c6d2a]">
-                    {item.topic.name}
-                  </span>
-                ) : null}
-                <h3 className="mt-3 flex-1 text-base font-bold leading-snug text-[#1a1a1a]">
-                  {item.title}
-                </h3>
-                <div className="mt-4 flex items-center gap-2 text-xs text-[#8f8e6d]">
-                  <span className="font-semibold text-[#7c6d2a]">
-                    {resourceLabel(item)}
-                  </span>
-                  <span>·</span>
-                  <span>{fmtDateId(item.published_date)}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Footer top: How You Can Help + Stay Informed ───────── */}
-      <footer className="bg-[#303030] text-white">
-        <div className="mx-auto max-w-[1390px] px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-10 border-b border-white/10 py-14 lg:grid-cols-2">
-            <div>
-              <h3 className="text-xl font-bold uppercase tracking-wider text-[#bdbd45]">
-                {howYouCanHelp.title}
-              </h3>
-              <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80">
-                {howYouCanHelp.description}
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                {howYouCanHelp.ctaHref ? (
-                  <a
-                    href={howYouCanHelp.ctaHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="cursor-default rounded-sm bg-[#bdbd45] px-5 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#d2d25e] hover:underline"
-                  >
-                    {howYouCanHelp.cta}
-                  </a>
-                ) : (
-                  <span className="cursor-default rounded-sm bg-[#bdbd45] px-5 py-2.5 text-sm font-bold text-[#1a1a1a]">
-                    {howYouCanHelp.cta}
-                  </span>
-                )}
-                {howYouCanHelp.secondaryHref ? (
-                  <Link
-                    to={howYouCanHelp.secondaryHref}
-                    className="cursor-default rounded-sm border border-white/50 px-5 py-2.5 text-sm font-bold text-white hover:bg-white/10 hover:underline"
-                  >
-                    {howYouCanHelp.secondary}
-                  </Link>
-                ) : (
-                  <span className="cursor-default rounded-sm border border-white/50 px-5 py-2.5 text-sm font-bold text-white">
-                    {howYouCanHelp.secondary}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div>
-              <h3 className="text-xl font-bold uppercase tracking-wider text-[#bdbd45]">
-                {stayInformed.title}
-              </h3>
-              <form
-                className="mt-6 flex flex-col gap-3 sm:flex-row"
-                onSubmit={(e) => e.preventDefault()}
-              >
-                <input
-                  type="email"
-                  required
-                  placeholder="Email"
-                  aria-label="Email"
-                  className="h-11 flex-1 rounded-sm border-0 bg-white/10 px-4 text-sm text-white outline-none ring-1 ring-white/30 placeholder:text-white/50 focus:ring-2 focus:ring-[#bdbd45]"
-                />
-                <button
-                  type="submit"
-                  className="h-11 cursor-pointer rounded-sm bg-[#bdbd45] px-6 text-sm font-bold text-[#1a1a1a] transition-colors hover:bg-[#d2d25e]"
-                >
-                  {stayInformed.submit}
-                </button>
-              </form>
-            </div>
-          </div>
-
-          <div className="grid cursor-default gap-10 py-14 md:grid-cols-2 lg:grid-cols-4">
-            <div>
-              <h4 className="text-sm font-bold uppercase tracking-wider text-[#bdbd45]">
-                Main
-              </h4>
-              <ul className="mt-4 space-y-2">
-                {(footer.main ?? []).map((link) => (
-                  <li key={link.label}>
-                    {link.href ? (
-                      <Link
-                        to={link.href}
-                        className="text-sm text-white/80 hover:text-white hover:underline"
-                      >
-                        {link.label}
-                      </Link>
-                    ) : (
-                      <span className="text-sm text-white/80">{link.label}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold uppercase tracking-wider text-[#bdbd45]">
-                Our Work
-              </h4>
-              {footer.ourWork?.href ? (
-                <Link
-                  to={footer.ourWork.href}
-                  className="mt-4 inline-block text-sm font-semibold text-white/80 hover:text-white hover:underline"
-                >
-                  {footer.ourWork.label}
-                </Link>
-              ) : (
-                <p className="mt-4 text-sm font-semibold text-white/80">
-                  {footer.ourWork?.label}
-                </p>
-              )}
-              <ul className="mt-3 space-y-2">
-                {(footer.regions ?? []).map((link) => (
-                  <li key={link.label}>
-                    {link.href ? (
-                      <Link
-                        to={link.href}
-                        className="text-sm text-white/80 hover:text-white hover:underline"
-                      >
-                        {link.label}
-                      </Link>
-                    ) : (
-                      <span className="text-sm text-white/80">{link.label}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold uppercase tracking-wider text-[#bdbd45]">
-                Topics &amp; Centers
-              </h4>
-              <ul className="mt-4 space-y-2">
-                {(footer.topics ?? []).map((link) => (
-                  <li key={link.label}>
-                    {link.href ? (
-                      <Link
-                        to={link.href}
-                        className="text-sm text-white/80 hover:text-white hover:underline"
-                      >
-                        {link.label}
-                      </Link>
-                    ) : (
-                      <span className="text-sm text-white/80">{link.label}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <ul className="mt-4 space-y-2 border-t border-white/10 pt-4">
-                {(footer.centers ?? []).map((link) => (
-                  <li key={link.label}>
-                    {link.href ? (
-                      <Link
-                        to={link.href}
-                        className="text-sm text-white/80 hover:text-white hover:underline"
-                      >
-                        {link.label}
-                      </Link>
-                    ) : (
-                      <span className="text-sm text-white/80">{link.label}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <h4 className="text-sm font-bold uppercase tracking-wider text-[#bdbd45]">
-                International Websites
-              </h4>
-              <ul className="mt-4 space-y-2">
-                {(footer.offices ?? []).map((link) => (
-                  <li key={link.label}>
-                    {link.href ? (
-                      <a
-                        href={link.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm text-white/80 hover:text-white hover:underline"
-                      >
-                        {link.label}
-                      </a>
-                    ) : (
-                      <span className="text-sm text-white/80">{link.label}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <h4 className="mt-8 text-sm font-bold uppercase tracking-wider text-[#bdbd45]">
-                Additional
-              </h4>
-              <ul className="mt-4 space-y-2">
-                {(footer.additional ?? []).map((link) => (
-                  <li key={link.label}>
-                    {link.href ? (
-                      <a
-                        href={link.href}
-                        target={link.cookie !== false ? "_blank" : undefined}
-                        rel="noopener noreferrer"
-                        className="text-sm text-white/80 hover:text-white hover:underline"
-                      >
-                        {link.label}
-                      </a>
-                    ) : (
-                      <span className="text-sm text-white/80">{link.label}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-center justify-between gap-6 border-t border-white/15 py-8 sm:flex-row">
-            <Logo white siteName={site.name} />
-            <p className="text-center text-xs text-white/60">
-              © {new Date().getFullYear()} {site.copyright}. All rights
-              reserved.
-            </p>
           </div>
         </div>
       </footer>
-    </div>
+    </main>
   )
 }

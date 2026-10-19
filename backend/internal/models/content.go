@@ -6,8 +6,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// Content models untuk template website ala wri.org.
-// Struktur meniru organisasi konten WRI: topik, inisiatif, region,
+// Content models untuk website CKI: topik, inisiatif, region,
 // dan resource (insights / research / technical perspectives).
 
 // Topic mewakili satu area fokus (Climate, Kesehatan Publik, dst).
@@ -69,7 +68,7 @@ type Resource struct {
 	DeletedAt     gorm.DeletedAt `gorm:"index" json:"-"`
 }
 
-// Region mewakili kantor/regional WRI di seluruh dunia.
+// Region mewakili wilayah kerja CKI.
 type Region struct {
 	ID        uint      `gorm:"primaryKey" json:"id"`
 	Name      string    `gorm:"size:100;uniqueIndex;not null" json:"name"`

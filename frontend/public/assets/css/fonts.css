@@ -1,0 +1,152 @@
+﻿/*
+ * The Typekit service used to deliver this font or fonts for use on websites
+ * is provided by Adobe and is subject to these Terms of Use
+ * http://www.adobe.com/products/eulas/tou_typekit. For font license
+ * information, see the list below.
+ *
+ * acumin-pro:
+ *   - http://typekit.com/eulas/00000000000000003b9acafc
+ *   - http://typekit.com/eulas/00000000000000003b9acaf4
+ *   - http://typekit.com/eulas/00000000000000003b9acafa
+ * acumin-pro-condensed:
+ *   - http://typekit.com/eulas/00000000000000003b9acb0e
+ *   - http://typekit.com/eulas/00000000000000003b9acb0f
+ *   - http://typekit.com/eulas/00000000000000003b9acb08
+ *   - http://typekit.com/eulas/00000000000000003b9acb09
+ *   - http://typekit.com/eulas/00000000000000003b9acb06
+ *   - http://typekit.com/eulas/00000000000000003b9acb0c
+ *   - http://typekit.com/eulas/00000000000000003b9acb02
+ * acumin-pro-semi-condensed:
+ *   - http://typekit.com/eulas/00000000000000003b9acb35
+ *   - http://typekit.com/eulas/00000000000000003b9acb33
+ *   - http://typekit.com/eulas/00000000000000003b9acb2b
+ *   - http://typekit.com/eulas/00000000000000003b9acb2f
+ *   - http://typekit.com/eulas/00000000000000003b9acb31
+ * adobe-caslon-pro:
+ *   - http://typekit.com/eulas/000000000000000000012d68
+ *   - http://typekit.com/eulas/000000000000000000012d67
+ *   - http://typekit.com/eulas/000000000000000000012d65
+ *   - http://typekit.com/eulas/000000000000000000012d66
+ *
+ * Â© 2009-2026 Adobe Systems Incorporated. All Rights Reserved.
+ */
+/*{"last_published":"2024-08-26 16:20:51 UTC"}*/
+
+@font-face {
+font-family:"adobe-caslon-pro";
+src:url("/assets/fonts/asset_68") format("woff2"),url("/assets/fonts/asset_68") format("woff"),url("/assets/fonts/asset_68") format("opentype");
+font-display:auto;font-style:normal;font-weight:400;font-stretch:normal;
+}
+
+@font-face {
+font-family:"adobe-caslon-pro";
+src:url("/assets/fonts/asset_66") format("woff2"),url("/assets/fonts/asset_66") format("woff"),url("/assets/fonts/asset_66") format("opentype");
+font-display:auto;font-style:italic;font-weight:400;font-stretch:normal;
+}
+
+@font-face {
+font-family:"adobe-caslon-pro";
+src:url("/assets/fonts/asset_82") format("woff2"),url("/assets/fonts/asset_82") format("woff"),url("/assets/fonts/asset_82") format("opentype");
+font-display:auto;font-style:normal;font-weight:700;font-stretch:normal;
+}
+
+@font-face {
+font-family:"adobe-caslon-pro";
+src:url("/assets/fonts/asset_79") format("woff2"),url("/assets/fonts/asset_79") format("woff"),url("/assets/fonts/asset_79") format("opentype");
+font-display:auto;font-style:italic;font-weight:700;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro";
+src:url("/assets/fonts/asset_72") format("woff2"),url("/assets/fonts/asset_72") format("woff"),url("/assets/fonts/asset_72") format("opentype");
+font-display:auto;font-style:normal;font-weight:700;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro";
+src:url("/assets/fonts/asset_76") format("woff2"),url("/assets/fonts/asset_76") format("woff"),url("/assets/fonts/asset_76") format("opentype");
+font-display:auto;font-style:normal;font-weight:300;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro";
+src:url("/assets/fonts/asset_65") format("woff2"),url("/assets/fonts/asset_65") format("woff"),url("/assets/fonts/asset_65") format("opentype");
+font-display:auto;font-style:normal;font-weight:600;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-condensed";
+src:url("/assets/fonts/asset_71") format("woff2"),url("/assets/fonts/asset_71") format("woff"),url("/assets/fonts/asset_71") format("opentype");
+font-display:auto;font-style:normal;font-weight:700;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-condensed";
+src:url("/assets/fonts/asset_80") format("woff2"),url("/assets/fonts/asset_80") format("woff"),url("/assets/fonts/asset_80") format("opentype");
+font-display:auto;font-style:italic;font-weight:700;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-condensed";
+src:url("/assets/fonts/asset_69") format("woff2"),url("/assets/fonts/asset_69") format("woff"),url("/assets/fonts/asset_69") format("opentype");
+font-display:auto;font-style:normal;font-weight:400;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-condensed";
+src:url("/assets/fonts/asset_75") format("woff2"),url("/assets/fonts/asset_75") format("woff"),url("/assets/fonts/asset_75") format("opentype");
+font-display:auto;font-style:italic;font-weight:400;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-condensed";
+src:url("/assets/fonts/asset_77") format("woff2"),url("/assets/fonts/asset_77") format("woff"),url("/assets/fonts/asset_77") format("opentype");
+font-display:auto;font-style:normal;font-weight:300;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-condensed";
+src:url("/assets/fonts/asset_73") format("woff2"),url("/assets/fonts/asset_73") format("woff"),url("/assets/fonts/asset_73") format("opentype");
+font-display:auto;font-style:normal;font-weight:600;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-condensed";
+src:url("/assets/fonts/asset_70") format("woff2"),url("/assets/fonts/asset_70") format("woff"),url("/assets/fonts/asset_70") format("opentype");
+font-display:auto;font-style:normal;font-weight:100;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-semi-condensed";
+src:url("/assets/fonts/asset_74") format("woff2"),url("/assets/fonts/asset_74") format("woff"),url("/assets/fonts/asset_74") format("opentype");
+font-display:auto;font-style:normal;font-weight:800;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-semi-condensed";
+src:url("/assets/fonts/asset_83") format("woff2"),url("/assets/fonts/asset_83") format("woff"),url("/assets/fonts/asset_83") format("opentype");
+font-display:auto;font-style:normal;font-weight:700;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-semi-condensed";
+src:url("/assets/fonts/asset_78") format("woff2"),url("/assets/fonts/asset_78") format("woff"),url("/assets/fonts/asset_78") format("opentype");
+font-display:auto;font-style:normal;font-weight:300;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-semi-condensed";
+src:url("/assets/fonts/asset_67") format("woff2"),url("/assets/fonts/asset_67") format("woff"),url("/assets/fonts/asset_67") format("opentype");
+font-display:auto;font-style:normal;font-weight:500;font-stretch:normal;
+}
+
+@font-face {
+font-family:"acumin-pro-semi-condensed";
+src:url("/assets/fonts/asset_81") format("woff2"),url("/assets/fonts/asset_81") format("woff"),url("/assets/fonts/asset_81") format("opentype");
+font-display:auto;font-style:normal;font-weight:600;font-stretch:normal;
+}
+
+.tk-adobe-caslon-pro { font-family: "adobe-caslon-pro",serif; }
+.tk-acumin-pro { font-family: "acumin-pro",sans-serif; }
+.tk-acumin-pro-condensed { font-family: "acumin-pro-condensed",sans-serif; }
+.tk-acumin-pro-semi-condensed { font-family: "acumin-pro-semi-condensed",sans-serif; }

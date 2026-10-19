@@ -124,9 +124,8 @@ func main() {
 	}
 
 	// Seed default users di SEMUA environment (bukan hanya development).
-	// Idempotent: hanya insert kalau tabel users kosong. Password default
-	// bisa di-override via env SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD
-	// (berguna untuk production supaya tidak pakai default yang diketahui umum).
+	// Password dari env SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD (wajib di
+	// production). Akun yang sudah ada tidak ditimpa — lihat seedDevelopmentUsers.
 	if err := seedDevelopmentUsers(userRepo, roleRepo); err != nil {
 		log.Fatalf("Failed to seed default users: %v", err)
 	}
@@ -621,7 +620,7 @@ func bootstrapSettings(db *gorm.DB) error {
 			link("Our Work", "/our-work"),
 		},
 		"nav.donate": link("Donate", "https://giving.CKI.org/campaign/694046/donate"),
-		"nav.quick": []map[string]any{},
+		"nav.quick":  []map[string]any{},
 		"nav.filter_topics": []map[string]any{
 			link("Climate", "/content-filter/53"),
 			link("Cities", "/content-filter/226"),
@@ -651,7 +650,7 @@ func bootstrapSettings(db *gorm.DB) error {
 			"title":         "",
 			"description":   "",
 			"cta":           "Donate",
-			"ctaHref":       "https://giving.wri.org/give/406206/#!/donation/checkout?c_src=webite&c_src2=footer-link",
+			"ctaHref":       "",
 			"secondary":     "Ways to Give",
 			"secondaryHref": "/support",
 		},
@@ -713,31 +712,31 @@ func bootstrapSettings(db *gorm.DB) error {
 }
 
 func seedDevelopmentUsers(userRepo *repository.UserRepository, roleRepo *repository.RoleRepository) error {
-	// Password default bisa di-override via env var (production hardening).
-	// Fallback ke "admin123"/"user123" hanya kalau env tidak diset.
-	adminPass := os.Getenv("SEED_ADMIN_PASSWORD")
-	if adminPass == "" {
-		adminPass = "admin123"
-	}
-	userPass := os.Getenv("SEED_USER_PASSWORD")
-	if userPass == "" {
-		userPass = "user123"
-	}
+	// Password seed diambil dari env SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD.
+	// Fallback "admin123"/"user123" HANYA di luar production — di production
+	// password default yang diketahui umum = akun admin terbuka untuk publik.
+	isProduction := os.Getenv("APP_ENV") == "production"
+	const defaultAdminPass, defaultUserPass = "admin123", "user123"
 
 	users := []struct {
-		Name     string
-		Email    string
-		Password string
-		RoleName string
+		Name            string
+		Email           string
+		Password        string
+		DefaultPassword string
+		RoleName        string
 	}{
-		{Name: "Admin User", Email: "admin@example.com", Password: adminPass, RoleName: "admin"},
-		{Name: "Demo User", Email: "user@example.com", Password: userPass, RoleName: "user"},
+		{Name: "Admin User", Email: "admin@example.com", Password: os.Getenv("SEED_ADMIN_PASSWORD"), DefaultPassword: defaultAdminPass, RoleName: "admin"},
+		{Name: "Demo User", Email: "user@example.com", Password: os.Getenv("SEED_USER_PASSWORD"), DefaultPassword: defaultUserPass, RoleName: "user"},
 	}
 
 	for _, seed := range users {
-		hashedPassword, err := bcrypt.GenerateFromPassword([]byte(seed.Password), bcrypt.DefaultCost)
-		if err != nil {
-			return err
+		password := seed.Password
+		if password == "" {
+			if isProduction {
+				log.Printf("[warn] %s tidak di-seed: env password seed kosong di production", seed.Email)
+				continue
+			}
+			password = seed.DefaultPassword
 		}
 
 		role, err := roleRepo.FindByName(seed.RoleName)
@@ -758,6 +757,16 @@ func seedDevelopmentUsers(userRepo *repository.UserRepository, roleRepo *reposit
 		}
 
 		if user == nil {
+			hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+			if err != nil {
+				return err
+			}
+			// Akun seed yang pernah dihapus lewat admin meninggalkan tombstone
+			// soft-delete yang tetap memblokir idx_users_email → INSERT gagal
+			// 23505 dan server crash-loop. Purge dulu seperti Register/Create.
+			if _, err := userRepo.PurgeDeletedByEmail(seed.Email); err != nil {
+				return err
+			}
 			// Newly seeded user: create with role binding in one tx.
 			if err := userRepo.CreateWithRoles(&models.User{
 				Name:     seed.Name,
@@ -770,13 +779,31 @@ func seedDevelopmentUsers(userRepo *repository.UserRepository, roleRepo *reposit
 			continue
 		}
 
-		// Existing user: refresh hash + role binding. updateUserRoleBinding
-		// replaces the whole set; operation is idempotent if the user
-		// already had the same role. This brings pre-RBAC fixtures forward
-		// into the M2M world without manual migration.
-		user.Name = seed.Name
-		user.Password = string(hashedPassword)
-		user.IsActive = true
+		// Existing user: JANGAN timpa password/nama/status yang sudah diatur
+		// lewat admin (dulu di-reset tiap restart → ganti password tidak
+		// pernah bertahan). Pengecualian:
+		//   • hash masih = password default publik dan env berisi password
+		//     lain → rotasi sekali ke password env;
+		//   • fixture pra-RBAC tanpa role → pasang role seed.
+		usesDefault := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(seed.DefaultPassword)) == nil
+		rotate := usesDefault && password != seed.DefaultPassword
+		if !rotate && len(user.Roles) > 0 {
+			continue
+		}
+		if rotate {
+			hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+			if err != nil {
+				return err
+			}
+			user.Password = string(hashedPassword)
+			log.Printf("[info] password default %s dirotasi ke password seed dari env", seed.Email)
+		}
+		if len(user.Roles) > 0 {
+			roleIDs = roleIDs[:0]
+			for _, r := range user.Roles {
+				roleIDs = append(roleIDs, r.ID)
+			}
+		}
 		if err := userRepo.UpdateWithRoles(user, roleIDs); err != nil {
 			return err
 		}

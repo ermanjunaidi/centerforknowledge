@@ -1,0 +1,146 @@
+a.site-logo.site-logo-cki {
+  align-items: center;
+  display: inline-flex;
+  gap: 12px;
+  text-decoration: none;
+  text-indent: 0;
+}
+
+a.site-logo.site-logo-cki img.logo-cki-mark {
+  height: 36px;
+  width: auto;
+}
+
+.site-logo-cki-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.site-logo-cki-title {
+  color: var(--color-neutral-900, #262626);
+  font-family: var(--font-family-heading-condensed, sans-serif);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.site-logo-cki-sub {
+  color: var(--color-neutral-700, #555);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.hamburger-header .site-logo img.logo-cki-mark {
+  height: 40px;
+  width: auto;
+}
+
+.hamburger-header .site-logo-cki-title {
+  color: var(--color-white, #fff);
+}
+
+.hamburger-header .site-logo-cki-sub {
+  color: var(--color-neutral-300, #ccc);
+}
+
+.region-footer .footer-padding .footer-logo a.site-logo-cki {
+  align-items: center;
+  display: inline-flex;
+  gap: 10px;
+  height: auto;
+  min-width: 0;
+  text-indent: 0;
+  width: auto;
+}
+
+.region-footer .footer-padding .footer-logo a img.logo-cki-mark {
+  height: 44px;
+  width: auto;
+}
+
+.region-footer .footer-padding .footer-logo .site-logo-cki-title {
+  color: var(--color-white, #fff);
+}
+
+.region-footer .footer-padding .footer-logo .site-logo-cki-sub {
+  color: var(--color-neutral-300, #ccc);
+}
+
+.global-reach-layout {
+  max-width: 1390px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.global-reach-text {
+  margin-bottom: 30px;
+}
+
+.global-reach-text .intro {
+  margin-top: 20px;
+}
+
+.global-reach-text .intro p {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--color-neutral-800, #555);
+}
+
+.block-cki-region-map-block .cki-region-map {
+  width: 100%;
+}
+
+.cki-region-map-popup-close {
+  background-color: var(--color-neutral-900, #262626);
+  border: 1px solid var(--color-neutral-400, #999);
+  color: var(--color-white, #fff);
+  cursor: pointer;
+  display: block;
+  font-family: var(--font-family-heading-condensed, sans-serif);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 auto 1rem;
+  padding: 0.5rem 1rem;
+  text-transform: uppercase;
+}
+
+.cki-region-map-popup-close:active,
+.cki-region-map-popup-close:focus,
+.cki-region-map-popup-close:hover {
+  background-color: var(--color-gold-300, #ffd18a);
+  color: var(--color-neutral-900, #262626);
+}
+
+/* Intro "Program & Inisiatif": bawaan tema 36px tebal (gaya pull-quote),
+   disamakan dengan paragraf intro "Apa Yang kita lakukan" (.intro). */
+.block-content--type-narrative-taxonomy .narrative-taxonomy {
+  font-size: 1.25rem;
+  font-weight: 300;
+  line-height: 1.55;
+}
+
+@media (min-width: 64rem) {
+  .block-content--type-narrative-taxonomy .narrative-taxonomy {
+    font-size: 1.5rem;
+    line-height: 1.5;
+  }
+}
+
+/* Preflight Tailwind (@layer base) me-reset box-sizing, margin, heading,
+   list, dll. — padahal stylesheet tema (public/assets/css) ditulis dengan asumsi default browser.
+   Layer ini dideklarasikan setelah layer Tailwind sehingga menang atas
+   preflight, tapi tetap kalah dari stylesheet tema & aturan di atas yang
+   tidak ber-layer. SVG dikecualikan karena `all: revert` ikut membuang
+   atribut presentasinya (stroke/fill). Landing sengaja tidak memakai utility Tailwind. */
+@layer landing-reset {
+  .landing-root,
+  .landing-root *:not(svg, svg *),
+  .landing-root *::before,
+  .landing-root *::after {
+    all: revert;
+  }
+}
