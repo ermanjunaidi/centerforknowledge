@@ -11,6 +11,9 @@ import RegisterPage from "@/pages/RegisterPage"
 import AdminDashboard from "@/pages/AdminDashboard"
 import AdminUsers from "@/pages/AdminUsers"
 import AdminContent from "@/pages/AdminContent"
+import AdminSettings from "@/pages/AdminSettings"
+import InitiativesPage from "@/pages/InitiativesPage"
+import NotFoundPage from "@/pages/NotFoundPage"
 
 export default function App() {
   return (
@@ -25,6 +28,8 @@ export default function App() {
           {/* Halaman navbar (placeholder kosong sementara) */}
           <Route path="/research" element={<ResearchPage />} />
           <Route path="/research/:slug" element={<ResearchArticlePage />} />
+          <Route path="/initiatives" element={<InitiativesPage />} />
+          <Route path="/initiatives/:slug" element={<InitiativesPage />} />
           <Route path="/data" element={<PlaceholderPage title="Data" />} />
           <Route path="/insights" element={<PlaceholderPage title="Insights" />} />
           <Route path="/our-approach" element={<PlaceholderPage title="Our Approach" />} />
@@ -44,8 +49,10 @@ export default function App() {
             <Route path="content" element={<AdminContent />} />
             <Route path="analytics" element={<AdminDashboard />} />
             <Route path="security" element={<AdminDashboard />} />
-            <Route path="settings" element={<AdminDashboard />} />
+            <Route path="settings" element={<AdminSettings />} />
           </Route>
+
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

@@ -19,6 +19,7 @@ import (
 //	/api/permissions      — `roles:read` (admin UI catalog)
 //	/api/content/*        — gated per-endpoint by `content:*` permissions
 //	/api/site             — public landing-page bundle (no auth)
+//	/api/settings/*       — landing copy/nav editor; `settings:read` / `settings:write`
 //	/api/media/:filename  — public image files from uploads dir; write/delete
 //	                        reuse `content:*` permissions
 func SetupRoutes(
@@ -110,4 +111,9 @@ func SetupRoutes(
 	regions.Post("/", middleware.RequirePermission("content:write"), contentHandler.CreateRegion)
 	regions.Put("/:id", middleware.RequirePermission("content:write"), contentHandler.UpdateRegion)
 	regions.Delete("/:id", middleware.RequirePermission("content:delete"), contentHandler.DeleteRegion)
+
+	// ─── Site settings (landing copy, nav, footer) ───────────────────
+	settings := api.Group("/settings", middleware.RequireAuth(resolver))
+	settings.Get("/", middleware.RequirePermission("settings:read"), siteHandler.ListSettings)
+	settings.Put("/:key", middleware.RequirePermission("settings:write"), siteHandler.UpdateSetting)
 }

@@ -31,8 +31,9 @@ export default function AdminLayout() {
         </Sheet>
       </div>
 
-      {/* Main content */}
-      <div className="flex-1 flex flex-col">
+      {/* Main content — min-w-0 supaya tabel lebar tidak melebarkan halaman;
+          yang di-scroll horizontal hanya container tabel (ui/table). */}
+      <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile header */}
         <header className="md:hidden flex h-16 items-center justify-center border-b bg-card">
           <div className="flex items-center gap-2 font-bold">
@@ -41,7 +42,7 @@ export default function AdminLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

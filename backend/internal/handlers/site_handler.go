@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"encoding/json"
 
 	"github.com/gofiber/fiber/v2"
@@ -68,4 +69,48 @@ func (h *SiteHandler) Site(c *fiber.Ctx) error {
 		Resources:   resources,
 		Regions:     regions,
 	})
+}
+
+// maxSettingBytes caps one settings document; the largest seeded value
+// (footer) is a few KB, so 64 KB leaves ample room without allowing abuse.
+const maxSettingBytes = 64 * 1024
+
+// ListSettings handles GET /api/settings — every settings document keyed
+// by name, for the admin Settings editor.
+func (h *SiteHandler) ListSettings(c *fiber.Ctx) error {
+	settings, err := h.settingRepo.ListAll()
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+	settingsMap := make(map[string]json.RawMessage, len(settings))
+	for _, s := range settings {
+		settingsMap[s.Key] = json.RawMessage(s.Value)
+	}
+	return c.JSON(fiber.Map{"settings": settingsMap})
+}
+
+// UpdateSetting handles PUT /api/settings/:key. The request body IS the new
+// JSON document. Only keys that already exist (seeded by bootstrapSettings)
+// can be updated, so the editor cannot invent arbitrary keys.
+func (h *SiteHandler) UpdateSetting(c *fiber.Ctx) error {
+	key := c.Params("key")
+	body := bytes.TrimSpace(c.Body())
+	if len(body) == 0 || len(body) > maxSettingBytes || !json.Valid(body) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "body must be a valid JSON document (max 64 KB)"})
+	}
+	setting, err := h.settingRepo.FindByKey(key)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+	if setting == nil {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "setting not found"})
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, body); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid JSON"})
+	}
+	if err := h.settingRepo.UpdateValue(setting, compact.String()); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(fiber.Map{"key": key, "value": json.RawMessage(compact.Bytes())})
 }

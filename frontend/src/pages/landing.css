@@ -83,10 +83,12 @@ a.site-logo.site-logo-cki img.logo-cki-mark {
   margin-top: 20px;
 }
 
+/* Ikuti gaya .intro tema (sama dengan intro "Apa Yang kita lakukan" dan
+   "Program & Inisiatif"): 20px → 24px di layar lebar, tipis, warna teks utama. */
 .global-reach-text .intro p {
-  font-size: 16px;
-  line-height: 1.6;
-  color: var(--color-neutral-800, #555);
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
 }
 
 .block-cki-region-map-block .cki-region-map {

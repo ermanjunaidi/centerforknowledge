@@ -229,6 +229,20 @@ export const siteApi = {
   get: () => apiRequest<SiteBundle>("/api/site"),
 }
 
+// ─── Site settings (admin editor for site_settings JSON documents) ──────────
+export interface ListSettingsResponse {
+  settings: Record<string, unknown>
+}
+
+export const settingsApi = {
+  list: () => apiRequest<ListSettingsResponse>("/api/settings"),
+  update: (key: string, value: unknown) =>
+    apiRequest<{ key: string; value: unknown }>(`/api/settings/${encodeURIComponent(key)}`, {
+      method: "PUT",
+      body: JSON.stringify(value),
+    }),
+}
+
 // ─── Dashboard ─────────────────────────────────────────────────────────────────
 export interface DashboardSummaryResponse {
   summary: DashboardSummary

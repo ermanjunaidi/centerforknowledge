@@ -84,8 +84,13 @@ function resourceLabel(item: Resource): string {
   return RESOURCE_TYPE_LABELS[item.resource_type] ?? item.resource_type
 }
 
+// Halaman /research/:slug menampilkan resource tipe apa pun.
 function resourceHref(item: Resource): string | null {
-  return item.resource_type === "research" && item.slug ? `/research/${item.slug}` : null
+  return item.slug ? `/research/${item.slug}` : null
+}
+
+function isExternal(url: string | null | undefined): boolean {
+  return !!url && /^https?:\/\//i.test(url)
 }
 
 // Link internal lewat react-router, eksternal / tanpa href pakai <a> biasa.
@@ -233,7 +238,8 @@ export default function LandingPage() {
   const site = settings.site
   const navPrimary = settings["nav.primary"] ?? []
   const navSecondary = settings["nav.secondary"] ?? []
-  const donate = settings["nav.donate"]
+  // Tombol tanpa link disembunyikan (kosongkan link di Admin → Settings).
+  const donate = settings["nav.donate"]?.href ? settings["nav.donate"] : null
   const filterTopics = settings["nav.filter_topics"] ?? []
   const whatWeDo = settings["home.what_we_do"]
   const projectsIntro = settings["home.projects_intro"]
@@ -326,28 +332,30 @@ export default function LandingPage() {
                   </svg>
                 </button>
 
-                <button
-                  type="button"
-                  className="tray-toggle filter-toggle"
-                  aria-label="Toggle filter Menu"
-                  title="Filter Menu"
-                  onClick={() => {
-                    setFilterOpen(!filterOpen)
-                    setSearchOpen(false)
-                  }}
-                >
-                  <span className="filter-icon">
-                    <svg width="22px" height="24px" viewBox="0 0 22 24" version="1.1" xmlns="http://www.w3.org/2000/svg">
-                      <g stroke="none" strokeWidth="1" fill="none" fillRule="evenodd">
-                        <g transform="translate(-194.000000, -186.000000)" strokeWidth="2">
-                          <g transform="translate(195.018833, 187.000000)">
-                            <path d={GEAR_PATH} />
+                {filterTopics.length > 0 ? (
+                  <button
+                    type="button"
+                    className="tray-toggle filter-toggle"
+                    aria-label="Toggle filter Menu"
+                    title="Filter Menu"
+                    onClick={() => {
+                      setFilterOpen(!filterOpen)
+                      setSearchOpen(false)
+                    }}
+                  >
+                    <span className="filter-icon">
+                      <svg width="22px" height="24px" viewBox="0 0 22 24" version="1.1" xmlns="http://www.w3.org/2000/svg">
+                        <g stroke="none" strokeWidth="1" fill="none" fillRule="evenodd">
+                          <g transform="translate(-194.000000, -186.000000)" strokeWidth="2">
+                            <g transform="translate(195.018833, 187.000000)">
+                              <path d={GEAR_PATH} />
+                            </g>
                           </g>
                         </g>
-                      </g>
-                    </svg>
-                  </span>
-                </button>
+                      </svg>
+                    </span>
+                  </button>
+                ) : null}
 
                 <button
                   type="button"
@@ -620,22 +628,23 @@ export default function LandingPage() {
                                       </div>
                                       <div className="card-text">
                                         <h3 className="teaser-title margin-top-xs">
-                                          <SiteLink href={p.url}>{p.title}</SiteLink>
+                                          <Link to={`/initiatives/${p.slug}`}>{p.title}</Link>
                                         </h3>
                                         <div className="card-teaser-text">
                                           <div className="secondary">
                                             <p>{p.tagline}</p>
                                           </div>
-                                          {p.url ? (
-                                            <>
-                                              <SiteLink href={p.url} className="button small">
-                                                Launch Platform
-                                              </SiteLink>
-                                              <SiteLink href={p.url} className="button small white">
-                                                Visit Project
-                                              </SiteLink>
-                                            </>
+                                          {/* Launch Platform hanya untuk URL luar (field URL di
+                                              Admin → Content → Initiatives); Visit Project ke
+                                              halaman detail program. */}
+                                          {isExternal(p.url) ? (
+                                            <SiteLink href={p.url} className="button small">
+                                              Launch Platform
+                                            </SiteLink>
                                           ) : null}
+                                          <Link to={`/initiatives/${p.slug}`} className="button small white">
+                                            Visit Project
+                                          </Link>
                                         </div>
                                         <div className="subtext margin-top-xs top-border-tiny"></div>
                                       </div>
@@ -724,7 +733,7 @@ export default function LandingPage() {
                 <h3 className="h4 white">{howYouCanHelp.title || HOW_YOU_CAN_HELP_FALLBACK.title}</h3>
                 <p>{howYouCanHelp.description || HOW_YOU_CAN_HELP_FALLBACK.description}</p>
                 <ul className="menu">
-                  {howYouCanHelp.cta ? (
+                  {howYouCanHelp.cta && howYouCanHelp.ctaHref ? (
                     <li className="menu-item">
                       <span className="menu-item-title">
                         <SiteLink href={howYouCanHelp.ctaHref} className="button small">
@@ -733,7 +742,7 @@ export default function LandingPage() {
                       </span>
                     </li>
                   ) : null}
-                  {howYouCanHelp.secondary ? (
+                  {howYouCanHelp.secondary && howYouCanHelp.secondaryHref ? (
                     <li className="menu-item">
                       <span className="menu-item-title">
                         <SiteLink href={howYouCanHelp.secondaryHref} className="button small">

@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"errors"
+
 	"gorm.io/gorm"
 
 	"backend/internal/models"
@@ -21,4 +23,23 @@ func (r *SettingRepository) ListAll() ([]models.SiteSetting, error) {
 	var settings []models.SiteSetting
 	err := r.db.Order("key ASC").Find(&settings).Error
 	return settings, err
+}
+
+// FindByKey returns the setting row for key, or (nil, nil) when missing.
+func (r *SettingRepository) FindByKey(key string) (*models.SiteSetting, error) {
+	var setting models.SiteSetting
+	err := r.db.Where("key = ?", key).First(&setting).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &setting, nil
+}
+
+// UpdateValue replaces the JSON document stored under an existing key.
+func (r *SettingRepository) UpdateValue(setting *models.SiteSetting, value string) error {
+	setting.Value = value
+	return r.db.Save(setting).Error
 }
