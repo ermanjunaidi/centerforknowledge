@@ -22,3 +22,6 @@ backend/uploads/
 # Manager marker — opt-in flag untuk apps/run.sh; BUKAN app code.
 # Lihat apps/lib/runsh-apps.sh (is_real_app_dir) untuk konteks.
 .runsh-managed-app
+
+# Backup env dari scripts/rotate-secrets.sh (berisi secret)
+*.bak-*

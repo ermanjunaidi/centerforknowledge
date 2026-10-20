@@ -11,7 +11,13 @@ import (
 // ClientIP returns the visitor's address behind Cloudflare Tunnel + Traefik,
 // where c.IP() is always the proxy. The backend is only reachable through
 // that chain (no published port), so the forwarded headers are trusted.
+// The result is copied: Fiber reuses request buffers, and the limiter keeps
+// the key in its store after the request ends.
 func ClientIP(c *fiber.Ctx) string {
+	return strings.Clone(clientIP(c))
+}
+
+func clientIP(c *fiber.Ctx) string {
 	if ip := strings.TrimSpace(c.Get("CF-Connecting-IP")); ip != "" {
 		return ip
 	}
