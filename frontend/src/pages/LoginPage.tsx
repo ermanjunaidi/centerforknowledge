@@ -5,11 +5,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useAuth } from "@/context/auth-context"
+import LanguageSwitcher from "@/components/LanguageSwitcher"
+import { useI18n } from "@/i18n/i18n-context"
 import { Loader2, Eye, EyeOff, Home } from "lucide-react"
 import logocki from "@/assets/ckigroup.svg"
 
 export default function LoginPage() {
   const { login } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
@@ -21,7 +24,7 @@ export default function LoginPage() {
     e.preventDefault()
     setError("")
     if (!email || !password) {
-      setError("Please fill in all fields")
+      setError(t("Please fill in all fields"))
       return
     }
     setLoading(true)
@@ -29,7 +32,7 @@ export default function LoginPage() {
       await login(email, password)
       navigate("/admin")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed")
+      setError(err instanceof Error ? t(err.message) : t("Login failed"))
     } finally {
       setLoading(false)
     }
@@ -38,13 +41,14 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center bg-[#f4f0e4] px-4">
       {/* Explicit way back to the landing page / beranda. */}
-      <div className="mb-4 flex w-full max-w-sm justify-end">
+      <div className="mb-4 flex w-full max-w-sm items-center justify-between">
+        <LanguageSwitcher />
         <Link
           to="/"
           className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
           <Home className="h-4 w-4" />
-          Beranda
+          {t("Home")}
         </Link>
       </div>
 
@@ -65,8 +69,8 @@ export default function LoginPage() {
 
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <CardTitle>Welcome back</CardTitle>
-          <CardDescription>Sign in to your account</CardDescription>
+          <CardTitle>{t("Welcome back")}</CardTitle>
+          <CardDescription>{t("Sign in to your account")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -77,7 +81,7 @@ export default function LoginPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("Email")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -90,12 +94,12 @@ export default function LoginPage() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t("Password")}</Label>
                 <button
                   type="button"
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  Forgot password?
+                  {t("Forgot password?")}
                 </button>
               </div>
               <div className="relative">
@@ -126,20 +130,20 @@ export default function LoginPage() {
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing in...
+                  {t("Signing in...")}
                 </>
               ) : (
-                "Sign In"
+                t("Sign In")
               )}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
-              Don&apos;t have an account?{" "}
+              {t("Don't have an account?")}{" "}
               <Link
                 to="/register"
                 className="font-medium text-primary hover:underline"
               >
-                Sign up
+                {t("Sign up")}
               </Link>
             </p>
           </form>

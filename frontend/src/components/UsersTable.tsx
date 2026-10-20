@@ -23,6 +23,7 @@ import {
 import { ApiError, usersApi } from "@/lib/api"
 import type { Role, User } from "@/lib/types"
 import { useAuth } from "@/context/auth-context"
+import { useI18n } from "@/i18n/i18n-context"
 import { UserModal } from "@/components/UserModal"
 import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { UserExportImportButtons } from "@/components/ImportUserModal"
@@ -53,6 +54,7 @@ function fmtDate(input: string): string {
 
 export default function UsersTable({ roles, onChanged }: UsersTableProps) {
   const { hasPermission, user: currentUser } = useAuth()
+  const { t } = useI18n()
   const canWrite = hasPermission("users:write")
   const canDelete = hasPermission("users:delete")
 
@@ -224,7 +226,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
         <div className="relative max-w-sm min-w-48 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search users..."
+            placeholder={t("Search users...")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-8"
@@ -241,7 +243,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
           {canWrite && (
             <Button onClick={() => setCreateOpen(true)} className="gap-2">
               <UserPlus className="h-4 w-4" />
-              Add user
+              {t("Add user")}
             </Button>
           )}
         </div>
@@ -249,7 +251,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
 
       {error && (
         <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
+          {t(error)}
         </div>
       )}
 
@@ -259,27 +261,27 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
             <TableRow>
               <TableHead>
                 <SortButton active={sortKey === "name"} dir={sortDir} onClick={() => toggleSort("name")}>
-                  Name
+                  {t("Name")}
                 </SortButton>
               </TableHead>
               <TableHead>
                 <SortButton active={sortKey === "email"} dir={sortDir} onClick={() => toggleSort("email")}>
-                  Email
+                  {t("Email")}
                 </SortButton>
               </TableHead>
               <TableHead>
                 <SortButton active={sortKey === "role"} dir={sortDir} onClick={() => toggleSort("role")}>
-                  Roles
+                  {t("Roles")}
                 </SortButton>
               </TableHead>
               <TableHead>
                 <SortButton active={sortKey === "status"} dir={sortDir} onClick={() => toggleSort("status")}>
-                  Status
+                  {t("Status")}
                 </SortButton>
               </TableHead>
               <TableHead>
                 <SortButton active={sortKey === "joinedAt"} dir={sortDir} onClick={() => toggleSort("joinedAt")}>
-                  Joined
+                  {t("Joined")}
                 </SortButton>
               </TableHead>
               {(canWrite || canDelete) && <TableHead className="w-12" />}
@@ -295,7 +297,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
             ) : paged.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-32 text-center text-muted-foreground">
-                  No users found.
+                  {t("No users found.")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -308,7 +310,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
                         <span>{u.name}</span>
                         {isSelf && (
                           <Badge variant="secondary" className="text-[10px]">
-                            you
+                            {t("you")}
                           </Badge>
                         )}
                       </div>
@@ -320,7 +322,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
                       <div className="flex flex-wrap gap-1">
                         {!u.roles || u.roles.length === 0 ? (
                           <span className="text-xs text-muted-foreground">
-                            no roles
+                            {t("no roles")}
                           </span>
                         ) : (
                           u.roles.map((r) => (
@@ -339,7 +341,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
                       <span
                         className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${statusColors[u.is_active ? "active" : "inactive"]}`}
                       >
-                        {u.is_active ? "active" : "inactive"}
+                        {u.is_active ? t("active") : t("inactive")}
                       </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground text-xs">
@@ -352,7 +354,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              title={u.is_active ? "Deactivate" : "Activate"}
+                              title={u.is_active ? t("Deactivate") : t("Activate")}
                               onClick={() => void handleToggleActive(u)}
                             >
                               {u.is_active ? (
@@ -366,7 +368,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              title="Edit"
+                              title={t("Edit")}
                               onClick={() => setEditTarget(u)}
                             >
                               <Edit2 className="h-3.5 w-3.5" />
@@ -377,7 +379,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
                               variant="ghost"
                               size="icon-xs"
                               className="hover:text-destructive"
-                              title="Delete"
+                              title={t("Delete")}
                               onClick={() => setPendingDelete(u)}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -388,7 +390,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
                               variant="ghost"
                               size="icon-xs"
                               className="opacity-30 cursor-not-allowed"
-                              title="You cannot delete your own account"
+                              title={t("You cannot delete your own account")}
                               disabled
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -411,7 +413,7 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
         pageSize={pageSize}
         onPageChange={handlePageChange}
         loading={loading}
-        itemLabel="users"
+        itemLabel={t("users")}
       />
 
       <UserModal
@@ -431,14 +433,14 @@ export default function UsersTable({ roles, onChanged }: UsersTableProps) {
       />
       <ConfirmDialog
         open={pendingDelete !== null}
-        title="Delete user"
+        title={t("Delete user")}
         description={
           <>
-            Are you sure you want to delete <strong>{pendingDelete?.name}</strong>?
-            All sessions for this account will be invalidated.
+            {t("Are you sure you want to delete")} <strong>{pendingDelete?.name}</strong>?{" "}
+            {t("All sessions for this account will be invalidated.")}
           </>
         }
-        confirmLabel="Delete"
+        confirmLabel={t("Delete")}
         destructive
         onClose={(confirmed) => {
           if (confirmed && pendingDelete) void handleDelete(pendingDelete)

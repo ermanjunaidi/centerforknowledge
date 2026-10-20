@@ -146,3 +146,72 @@ a.site-logo.site-logo-cki img.logo-cki-mark {
     all: revert;
   }
 }
+
+/* Tombol bahasa EN | ID di header landing (LanguageSwitcher variant="landing"). */
+.landing-root .lang-switch {
+  align-items: center;
+  display: inline-flex;
+  font-family: var(--font-family-heading-condensed, sans-serif);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  gap: 2px;
+  margin-right: 12px;
+}
+
+.landing-root .lang-switch button {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--color-neutral-700, #555);
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.landing-root .lang-switch button[aria-pressed="true"] {
+  border-color: var(--color-gold-500, #f3b229);
+  color: var(--color-neutral-900, #262626);
+}
+
+.landing-root .lang-switch button:hover,
+.landing-root .lang-switch button:focus-visible {
+  color: var(--color-neutral-900, #262626);
+}
+
+/* Header sticky saat scroll: CSS tema hanya menyediakannya di ≥48rem dan
+   menyembunyikan header.sticky di layar kecil. Di mobile header tetap
+   tampil penuh (72px) dan menempel di atas. */
+@media (max-width: 47.99rem) {
+  .landing-root header:not(.pfp-header).sticky {
+    background-color: var(--color-white, #fff);
+    border-bottom: 1px solid var(--color-neutral-200, #e5e5e5);
+    display: block;
+    position: fixed;
+    top: 0;
+    width: 100%;
+    z-index: 50;
+  }
+}
+
+/* ── Mobile ─────────────────────────────────────────────────────────────── */
+@media (max-width: 47.99rem) {
+  /* Label tile topik: tema memakai tinggi tetap 44px, jadi nama dua baris
+     ("Kesehatan Publik") meluber ke gambar. Biarkan tingginya mengikuti teks. */
+  .landing-root .program-center-wrapper > .views-row > a,
+  .landing-root .program-center-wrapper > .views-row.centers-block > h3 {
+    font-size: 1.0625rem;
+    height: auto;
+    max-width: calc(100% - 12px);
+    min-height: 40px;
+    padding-bottom: 6px;
+  }
+
+  /* Dua item unggulan hero ditumpuk, bukan dua kolom sempit. */
+  .landing-root .hero-text-area .field--name-field-featured-items {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .landing-root .hero-text-area .field--name-field-featured-items .field__item {
+    margin-right: 0;
+  }
+}

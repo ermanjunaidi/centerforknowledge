@@ -37,6 +37,10 @@ export interface AuthResponse {
 // Mirrors backend/internal/models/content.go (Topic / Initiative / Resource /
 // Region) plus the dashboard summary payload.
 
+// Per-language overrides of translatable text fields, e.g.
+// { id: { title: "…", tagline: "…" } }. Base fields are English.
+export type Translations = Record<string, Record<string, string>>
+
 export type TopicDisplay = "tile" | "link" | "hidden"
 
 export interface Topic {
@@ -49,6 +53,7 @@ export interface Topic {
   alt: string
   display: TopicDisplay
   sort_order: number
+  translations?: Translations | null
   created_at: string
   updated_at: string
 }
@@ -63,6 +68,7 @@ export interface Initiative {
   alt: string
   topic_id: number | null
   topic?: Topic | null
+  translations?: Translations | null
   created_at: string
   updated_at: string
 }
@@ -84,6 +90,7 @@ export interface Resource {
   source_url: string
   citations: number
   versions_count: number
+  translations?: Translations | null
   topic_id: number | null
   topic?: Topic | null
   created_at: string
@@ -94,6 +101,7 @@ export interface Region {
   id: number
   name: string
   slug: string
+  translations?: Translations | null
   created_at: string
   updated_at: string
 }

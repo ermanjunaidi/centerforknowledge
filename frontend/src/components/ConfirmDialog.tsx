@@ -6,6 +6,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { ModalShell } from "@/components/UserModal"
 import { Loader2 } from "lucide-react"
+import { useI18n } from "@/i18n/i18n-context"
 
 interface ConfirmDialogProps {
   open: boolean
@@ -22,12 +23,13 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   destructive = false,
   onClose,
 }: ConfirmDialogProps) {
   const [busy, setBusy] = useState(false)
+  const { t } = useI18n()
 
   const handleConfirm = () => {
     setBusy(true)
@@ -48,7 +50,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button variant="outline" onClick={() => onClose(false)} disabled={busy}>
-            {cancelLabel}
+            {cancelLabel ?? t("Cancel")}
           </Button>
           <Button
             onClick={handleConfirm}
@@ -58,10 +60,10 @@ export function ConfirmDialog({
             {busy ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Working...
+                {t("Working...")}
               </>
             ) : (
-              confirmLabel
+              confirmLabel ?? t("Confirm")
             )}
           </Button>
         </>

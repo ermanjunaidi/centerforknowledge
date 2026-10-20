@@ -1,5 +1,6 @@
 import { Navigate } from "react-router"
 import { useAuth } from "@/context/auth-context"
+import { useI18n } from "@/i18n/i18n-context"
 
 interface ProtectedRouteProps {
   children: React.ReactNode
@@ -15,6 +16,7 @@ export default function ProtectedRoute({
   requiredPermission,
 }: ProtectedRouteProps) {
   const { isAuthenticated, hydrating, hasPermission } = useAuth()
+  const { t } = useI18n()
 
   // WAIT for the /me probe to complete so we don't momentarily render
   // an authenticated UI on top of an expired token (causes a flash of
@@ -37,9 +39,10 @@ export default function ProtectedRoute({
   if (requiredPermission && !hasPermission(requiredPermission)) {
     return (
       <div className="flex min-h-svh flex-col items-center justify-center p-8 text-center">
-        <h1 className="text-2xl font-bold">Forbidden</h1>
+        <h1 className="text-2xl font-bold">{t("Forbidden")}</h1>
         <p className="mt-2 text-muted-foreground">
-          You don't have the <code className="rounded bg-muted px-1">{requiredPermission}</code> permission.
+          {t("You don't have the required permission:")}{" "}
+          <code className="rounded bg-muted px-1">{requiredPermission}</code>
         </p>
       </div>
     )

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 import { Loader2 } from "lucide-react"
 import logocki from "@/assets/logocki.jpeg"
 import { useAuth } from "@/context/auth-context"
+import LanguageSwitcher from "@/components/LanguageSwitcher"
+import { useI18n } from "@/i18n/i18n-context"
 import { ApiError, siteApi } from "@/lib/api"
 import type { NavLinkItem, Resource, ResourceType, SiteBundle } from "@/lib/types"
 import { GEAR_PATH } from "./landingIcons"
@@ -69,11 +71,11 @@ function useLandingStylesheets(enabled: boolean): boolean {
   return ready
 }
 
-function fmtDateId(input: string | null): string {
+function fmtDate(input: string | null, locale: string): string {
   if (!input) return ""
   const d = new Date(input)
   if (Number.isNaN(d.valueOf())) return ""
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(locale, {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -160,27 +162,29 @@ function LinkList({ items }: { items: NavLinkItem[] }) {
 }
 
 function LandingSkeleton() {
+  const { t } = useI18n()
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-white text-[#7c6d2a]">
       <Loader2 className="h-7 w-7 animate-spin" />
       <p className="text-sm font-semibold uppercase tracking-[0.14em]">
-        Memuat konten…
+        {t("Loading content…")}
       </p>
     </div>
   )
 }
 
 function LandingError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const { t } = useI18n()
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-white px-6 text-center text-[#1a1a1a]">
-      <h1 className="text-lg font-bold text-[#7c6d2a]">Konten tidak dapat dimuat</h1>
+      <h1 className="text-lg font-bold text-[#7c6d2a]">{t("Content could not be loaded")}</h1>
       <p className="max-w-md text-sm text-[#4a4a4a]">{message}</p>
       <button
         type="button"
         onClick={onRetry}
         className="cursor-pointer rounded-sm border border-[#7c6d2a] px-4 py-2 text-sm font-bold text-[#7c6d2a] hover:bg-[#7c6d2a] hover:text-white"
       >
-        Coba lagi
+        {t("Try again")}
       </button>
     </div>
   )
@@ -188,6 +192,8 @@ function LandingError({ message, onRetry }: { message: string; onRetry: () => vo
 
 export default function LandingPage() {
   const { isAuthenticated } = useAuth()
+  const { lang, locale, t } = useI18n()
+  const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -195,10 +201,19 @@ export default function LandingPage() {
   const [error, setError] = useState<string | null>(null)
   const bundleRef = useRef<SiteBundle | null>(null)
   const stylesReady = useLandingStylesheets(bundle !== null && error === null)
+  // Header menempel di atas saat halaman di-scroll: CSS tema menyediakan
+  // varian ringkas header.sticky (fixed, 60px) yang dulu dipasang JS tema.
+  const [scrolled, setScrolled] = useState(false)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 80)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
 
   const load = useCallback(() => {
     siteApi
-      .get()
+      .get(lang)
       .then((b) => {
         bundleRef.current = b
         setBundle(b)
@@ -210,11 +225,11 @@ export default function LandingPage() {
           setError(
             e instanceof ApiError
               ? `${e.message} (HTTP ${e.status})`
-              : "Gagal terhubung ke server konten.",
+              : t("Could not connect to the content server."),
           )
         }
       })
-  }, [])
+  }, [lang, t])
 
   useEffect(() => {
     load()
@@ -253,17 +268,17 @@ export default function LandingPage() {
   const resources = bundle.resources ?? []
   const heroFeatured = resources.filter((r) => r.featured).slice(0, 2)
   const ourWorkGroups: [string, NavLinkItem[]][] = [
-    ["Regions", footer.regions ?? []],
-    ["Topics", footer.topics ?? []],
-    ["Centers", footer.centers ?? []],
+    [t("Regions"), footer.regions ?? []],
+    [t("Topics"), footer.topics ?? []],
+    [t("Centers"), footer.centers ?? []],
   ]
   // Nav sekunder di header desain ini hanya muat dua item, jadi link akun
   // (Sign In / Dashboard) tampil di menu hamburger.
   const authLinks: NavLinkItem[] = isAuthenticated
-    ? [{ label: "Dashboard", href: "/admin" }]
+    ? [{ label: t("Dashboard"), href: "/admin" }]
     : [
-        { label: "Sign In", href: "/login" },
-        { label: "Get Started", href: "/register" },
+        { label: t("Sign In"), href: "/login" },
+        { label: t("Get Started"), href: "/register" },
       ]
 
   return (
@@ -273,13 +288,13 @@ export default function LandingPage() {
           search & filter tetap tersembunyi di luar layar. */}
       <div id="tray-nav-wrapper" className={searchOpen || filterOpen ? "show-tray" : undefined}>
         <div id="tray-nav-canvas">
-          <header>
+          <header className={scrolled ? "sticky" : undefined}>
             <div className="container header-wrapper">
               <div className="region region-primary-nav">
                 <div className="block block-system block-system-branding-block">
                   <Logo siteName={site.name} subClass="site-logo-cki-title" />
                 </div>
-                <nav role="navigation" aria-label="Main navigation" className="block block-menu navigation menu--main">
+                <nav role="navigation" aria-label={t("Main navigation")} className="block block-menu navigation menu--main">
                   <div className="menu-wrapper">
                     <ul className="menu">
                       {navPrimary.map((item) => (
@@ -294,7 +309,7 @@ export default function LandingPage() {
 
               <div className="header-right">
                 <div className="region region-secondary-nav">
-                  <nav role="navigation" aria-label="Secondary navigation" className="block block-menu navigation menu--secondary">
+                  <nav role="navigation" aria-label={t("Secondary navigation")} className="block block-menu navigation menu--secondary">
                     <ul className="menu">
                       {navSecondary.map((item) => (
                         <li key={item.label} className="menu-item">
@@ -304,7 +319,7 @@ export default function LandingPage() {
                     </ul>
                   </nav>
                   {donate ? (
-                    <nav role="navigation" aria-label="Donate" className="block block-menu navigation menu--donate">
+                    <nav role="navigation" aria-label={t("Donate")} className="block block-menu navigation menu--donate">
                       <ul className="menu">
                         <li className="menu-item">
                           <SiteLink href={donate.href}>{donate.label}</SiteLink>
@@ -314,11 +329,13 @@ export default function LandingPage() {
                   ) : null}
                 </div>
 
+                <LanguageSwitcher variant="landing" />
+
                 <button
                   type="button"
                   className="tray-toggle search-toggle"
-                  aria-label="Toggle Search Menu"
-                  title="Search Menu"
+                  aria-label={t("Toggle search menu")}
+                  title={t("Search")}
                   onClick={() => {
                     setSearchOpen(!searchOpen)
                     setFilterOpen(false)
@@ -336,8 +353,8 @@ export default function LandingPage() {
                   <button
                     type="button"
                     className="tray-toggle filter-toggle"
-                    aria-label="Toggle filter Menu"
-                    title="Filter Menu"
+                    aria-label={t("Toggle filter menu")}
+                    title={t("Filter by topic")}
                     onClick={() => {
                       setFilterOpen(!filterOpen)
                       setSearchOpen(false)
@@ -360,8 +377,8 @@ export default function LandingPage() {
                 <button
                   type="button"
                   className="menu-toggle"
-                  aria-label="Open mobile menu"
-                  title="Menu Toggle"
+                  aria-label={t("Open menu")}
+                  title={t("Menu")}
                   onClick={() => setMobileOpen(!mobileOpen)}
                 >
                   <div className="ts-menu-toggle-wrapper">
@@ -395,18 +412,18 @@ export default function LandingPage() {
                   <button
                     type="button"
                     className="mega_menu_close"
-                    aria-label="Close Mega Menu"
+                    aria-label={t("Close menu")}
                     onClick={() => setMobileOpen(false)}
                   >
                     <CloseIcon />
                   </button>
                 </div>
                 <div className="hamburger-content">
-                  <nav role="navigation" aria-label="Quick Links" className="block block-menu navigation menu--quick-links margin-bottom-md">
+                  <nav role="navigation" aria-label={t("Quick Links")} className="block block-menu navigation menu--quick-links margin-bottom-md">
                     <div className="menu-wrapper">
                       <ul className="menu">
                         <li className="menu-item">
-                          <span>Quick Links</span>
+                          <span>{t("Quick Links")}</span>
                         </li>
                         {[...authLinks, ...(settings["nav.quick"] ?? [])].map((item) => (
                           <li key={item.label} className="menu-item">
@@ -423,7 +440,7 @@ export default function LandingPage() {
                     </div>
                   </nav>
 
-                  <nav role="navigation" aria-label="Main navigation" className="block block-menu navigation menu--main">
+                  <nav role="navigation" aria-label={t("Main navigation")} className="block block-menu navigation menu--main">
                     <ul className="menu">
                       {[...navPrimary, ...navSecondary].map((item) => (
                         <li key={item.label} className="menu-item menu-item--collapsed">
@@ -436,7 +453,7 @@ export default function LandingPage() {
                   </nav>
 
                   {footer.ourWork ? (
-                    <nav role="navigation" aria-label="Our Work" className="block block-menu navigation menu--footer-secondary">
+                    <nav role="navigation" aria-label={t("Our Work")} className="block block-menu navigation menu--footer-secondary">
                       <ul className="menu">
                         <li className="menu-item menu-item--expanded">
                           <span className="menu-item-title">
@@ -475,10 +492,9 @@ export default function LandingPage() {
                 <div className="block block-CKI-filter">
                   <div className="filter-tray tray-contents content-side-padding show">
                     <div className="header">
-                      <h2 className="h2 white">Filter Your Site Experience by Topic</h2>
+                      <h2 className="h2 white">{t("Filter Your Site Experience by Topic")}</h2>
                       <p className="white">
-                        Applying the filters below will filter all articles, data, insights and
-                        projects by the topic area you select.
+                        {t("Applying the filters below will filter all articles, data, insights and projects by the topic area you select.")}
                       </p>
                     </div>
                     <ul>
@@ -487,7 +503,7 @@ export default function LandingPage() {
                           <SiteLink href={f.href} className="sitewide-content-filter white h4">
                             {f.label}{" "}
                             <span className="filter-description italic-tiny black">
-                              filter site by {f.label}
+                              {t("filter site by {topic}", { topic: f.label })}
                             </span>
                           </SiteLink>
                         </li>
@@ -496,7 +512,7 @@ export default function LandingPage() {
                     <button
                       type="button"
                       className="tray-nav__close"
-                      aria-label="Close Filter Menu"
+                      aria-label={t("Close filter menu")}
                       onClick={() => setFilterOpen(false)}
                     >
                       <CloseIcon />
@@ -507,21 +523,29 @@ export default function LandingPage() {
               {searchOpen && (
                 <div className="block block-CKI-search">
                   <div className="search-tray tray-contents show">
-                    <h2 className="h2 white">Search {site.name}</h2>
+                    <h2 className="h2 white">{t("Search {site}", { site: site.name })}</h2>
                     <p className="tray-nav-description">
-                      Not sure where to find something? Search all of the site's content.
+                      {t("Not sure where to find something? Search all of the site's content.")}
                     </p>
-                    <form className="single-border" onSubmit={(e) => e.preventDefault()}>
+                    <form
+                      className="single-border"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        // Pencarian diteruskan ke halaman Research (?q= mengisi kotak cari di sana).
+                        const q = String(new FormData(e.currentTarget).get("keys") ?? "").trim()
+                        navigate(q ? `/research?q=${encodeURIComponent(q)}` : "/research")
+                      }}
+                    >
                       <div className="input-wrapper">
-                        <label htmlFor="landing-search">What can we help you find?</label>
+                        {/* <label htmlFor="landing-search"></label> */}
                         <input className="ghost" type="text" name="keys" id="landing-search" autoFocus />
                       </div>
-                      <input className="button ghost form" type="submit" value="Search" />
+                      <input className="button ghost form" type="submit" value={t("Search")} />
                     </form>
                     <button
                       type="button"
                       className="tray-nav__close"
-                      aria-label="Close Search Menu"
+                      aria-label={t("Close search menu")}
                       onClick={() => setSearchOpen(false)}
                     >
                       <CloseIcon />
@@ -555,7 +579,7 @@ export default function LandingPage() {
                         <div key={item?.id ?? `empty-${i}`} className="field__item">
                           <div className="display-type-title node ds-1col clearfix">
                             <div className="field field-name-field-type">
-                              {item ? resourceLabel(item) : null}
+                              {item ? t(resourceLabel(item)) : null}
                             </div>
                             <div className="field field-name-node-title">
                               <h3>
@@ -575,7 +599,7 @@ export default function LandingPage() {
               {/* ── What We Do + Topics ─────────────────────────── */}
               <div id="topics" className="block-CKI-topics container grid unfriendly-block columns-25-75">
                 <h2 className="h3 layout__region layout__region--header top-border-thick margin-bottom-md">
-                  Apa Yang kita lakukan
+                  {t("What We Do")}
                 </h2>
                 <div className="layout__region layout__region--listing">
                   <div className="intro margin-bottom-md">{whatWeDo}</div>
@@ -589,7 +613,7 @@ export default function LandingPage() {
                       </div>
                     ))}
                     <div className="views-row centers-block">
-                      <h3 className="view-title">Other Topics</h3>
+                      <h3 className="view-title">{t("Other Topics")}</h3>
                       {linkTopics.map((t) => (
                         <div key={t.id} className="views-row">
                           <Link to="/research">{t.name}</Link>
@@ -639,11 +663,11 @@ export default function LandingPage() {
                                               halaman detail program. */}
                                           {isExternal(p.url) ? (
                                             <SiteLink href={p.url} className="button small">
-                                              Launch Platform
+                                              {t("Launch Platform")}
                                             </SiteLink>
                                           ) : null}
                                           <Link to={`/initiatives/${p.slug}`} className="button small white">
-                                            Visit Project
+                                            {t("Visit Project")}
                                           </Link>
                                         </div>
                                         <div className="subtext margin-top-xs top-border-tiny"></div>
@@ -682,7 +706,7 @@ export default function LandingPage() {
               <div id="insights" className="block-content--type-listing-block block--views-block--content-listing--teasers block block-layout-builder">
                 <div className="display-default teasers-content_listing content_listing grid margin-bottom-lg unfriendly-block">
                   <div className="layout__region layout__region--header top-border-thick margin-bottom-md">
-                    <h2 className="h3 margin-zero">Sumber Daya</h2>
+                    <h2 className="h3 margin-zero">{t("Resources")}</h2>
                   </div>
                   <div className="layout__region layout__region--listing">
                     <div className="content-listing desktop-3 view view-content-listing">
@@ -701,10 +725,10 @@ export default function LandingPage() {
                                         <SiteLink href={resourceHref(item)}>{item.title}</SiteLink>
                                       </h3>
                                       <span className="content-type-region bundle">
-                                        {resourceLabel(item)}
+                                        {t(resourceLabel(item))}
                                       </span>
                                       <span className="date-region date">
-                                        {fmtDateId(item.published_date)}
+                                        {fmtDate(item.published_date, locale)}
                                       </span>
                                     </div>
                                     <div className="right-section margin-top-xs margin-bottom-xs"></div>
@@ -730,8 +754,8 @@ export default function LandingPage() {
           <div className="container">
             <div className="footer-padding">
               <div className="block block-cki-block block-how-you-can-help">
-                <h3 className="h4 white">{howYouCanHelp.title || HOW_YOU_CAN_HELP_FALLBACK.title}</h3>
-                <p>{howYouCanHelp.description || HOW_YOU_CAN_HELP_FALLBACK.description}</p>
+                <h3 className="h4 white">{howYouCanHelp.title || t(HOW_YOU_CAN_HELP_FALLBACK.title)}</h3>
+                <p>{howYouCanHelp.description || t(HOW_YOU_CAN_HELP_FALLBACK.description)}</p>
                 <ul className="menu">
                   {howYouCanHelp.cta && howYouCanHelp.ctaHref ? (
                     <li className="menu-item">
@@ -765,7 +789,7 @@ export default function LandingPage() {
                         <div className="webform-flex--container">
                           <div className="input-wrapper form-item form-type-email form-item-email">
                             <label htmlFor="landing-email" className="form-required">
-                              Email
+                              {t("Email")}
                             </label>
                             <input
                               type="email"
@@ -803,11 +827,11 @@ export default function LandingPage() {
               </div>
 
               <div className="region region-footer-left">
-                <nav role="navigation" aria-label="Footer menu - main" className="block block-menu navigation menu--footer-main">
+                <nav role="navigation" aria-label={t("Footer menu")} className="block block-menu navigation menu--footer-main">
                   <LinkList items={footer.main ?? []} />
                 </nav>
                 {footer.ourWork ? (
-                  <nav role="navigation" aria-label="Footer menu - secondary" className="block block-menu navigation menu--footer-secondary">
+                  <nav role="navigation" aria-label={t("Our Work")} className="block block-menu navigation menu--footer-secondary">
                     <ul className="menu">
                       <li className="menu-item menu-item--expanded">
                         <span className="menu-item-title">
@@ -818,7 +842,7 @@ export default function LandingPage() {
                         <ul className="menu">
                           <li className="menu-item menu-item--expanded">
                             <span className="menu-item-title">
-                              <span>Regions</span>
+                              <span>{t("Regions")}</span>
                             </span>
                             <LinkList items={footer.regions ?? []} />
                           </li>

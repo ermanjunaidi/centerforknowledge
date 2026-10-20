@@ -4,6 +4,8 @@ import { ArrowLeft, ExternalLink, Loader2 } from "lucide-react"
 import { ApiError, siteApi } from "@/lib/api"
 import type { Initiative } from "@/lib/types"
 import NotFoundPage from "@/pages/NotFoundPage"
+import LanguageSwitcher from "@/components/LanguageSwitcher"
+import { useI18n } from "@/i18n/i18n-context"
 
 // Daftar program (/initiatives) dan detail satu program (/initiatives/:slug).
 // Data dari Admin Dashboard → Content → Initiatives; field URL dipakai
@@ -14,13 +16,15 @@ function isExternal(url: string): boolean {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const { t } = useI18n()
   return (
     <div className="flex min-h-svh flex-col bg-white font-sans text-[#1a1a1a] antialiased">
       <header className="sticky top-0 z-40 border-b border-[#e5e0d2] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-[72px] max-w-[1390px] items-center px-4 sm:px-6 lg:px-8">
           <Link to="/" className="text-sm font-bold text-[#7c6d2a] transition-colors hover:text-[#1a1a1a]">
-            ← Kembali ke beranda
+            ← {t("Back to home")}
           </Link>
+          <LanguageSwitcher className="ml-auto" />
         </div>
       </header>
       <main className="mx-auto w-full max-w-[1390px] flex-1 px-4 py-10 sm:px-6 lg:px-8">{children}</main>
@@ -30,22 +34,23 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 export default function InitiativesPage() {
   const { slug } = useParams<{ slug?: string }>()
+  const { lang, t } = useI18n()
   const [items, setItems] = useState<Initiative[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     siteApi
-      .get()
+      .get(lang)
       .then((b) => setItems(b.initiatives ?? []))
       .catch((e: unknown) =>
-        setError(e instanceof ApiError ? `${e.message} (HTTP ${e.status})` : "Gagal terhubung ke server."),
+        setError(e instanceof ApiError ? `${e.message} (HTTP ${e.status})` : t("Could not connect to the server.")),
       )
-  }, [])
+  }, [lang, t])
 
   if (error) {
     return (
       <Shell>
-        <p className="text-sm text-[#4a4a4a]">Program tidak dapat dimuat: {error}</p>
+        <p className="text-sm text-[#4a4a4a]">{t("Programs could not be loaded: {error}", { error })}</p>
       </Shell>
     )
   }
@@ -64,7 +69,7 @@ export default function InitiativesPage() {
       <Shell>
         <article className="max-w-3xl">
           <Link to="/initiatives" className="inline-flex items-center gap-1 text-sm font-semibold text-[#7c6d2a] hover:underline">
-            <ArrowLeft className="h-4 w-4" /> Semua program
+            <ArrowLeft className="h-4 w-4" /> {t("All programs")}
           </Link>
           {item.topic?.name && (
             <p className="mt-6 text-xs font-bold uppercase tracking-wider text-[#7c6d2a]">{item.topic.name}</p>
@@ -81,7 +86,7 @@ export default function InitiativesPage() {
               rel="noopener noreferrer"
               className="mt-8 inline-flex items-center gap-2 rounded-sm bg-[#7c6d2a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#6a5d24]"
             >
-              Kunjungi platform <ExternalLink className="h-4 w-4" />
+              {t("Visit platform")} <ExternalLink className="h-4 w-4" />
             </a>
           )}
         </article>
@@ -91,7 +96,7 @@ export default function InitiativesPage() {
 
   return (
     <Shell>
-      <h1 className="text-3xl font-bold">Program &amp; Inisiatif</h1>
+      <h1 className="text-3xl font-bold">{t("Programs & Initiatives")}</h1>
       <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
           <Link

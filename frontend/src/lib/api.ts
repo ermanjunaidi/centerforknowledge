@@ -226,7 +226,9 @@ export const rolesApi = {
 
 // ─── Public site bundle (landing page content from the database) ────────────
 export const siteApi = {
-  get: () => apiRequest<SiteBundle>("/api/site"),
+  // lang "en" (default) = base content; other languages overlay translations.
+  get: (lang: string = "en") =>
+    apiRequest<SiteBundle>(lang === "en" ? "/api/site" : `/api/site?lang=${encodeURIComponent(lang)}`),
 }
 
 // ─── Site settings (admin editor for site_settings JSON documents) ──────────
@@ -237,7 +239,8 @@ export interface ListSettingsResponse {
 export const settingsApi = {
   list: () => apiRequest<ListSettingsResponse>("/api/settings"),
   update: (key: string, value: unknown) =>
-    apiRequest<{ key: string; value: unknown }>(`/api/settings/${encodeURIComponent(key)}`, {
+    // "@" stays literal: "<key>@id" is the Indonesian translation key.
+    apiRequest<{ key: string; value: unknown }>(`/api/settings/${encodeURIComponent(key).replace(/%40/g, "@")}`, {
       method: "PUT",
       body: JSON.stringify(value),
     }),

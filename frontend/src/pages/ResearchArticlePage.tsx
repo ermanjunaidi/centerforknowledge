@@ -2,6 +2,8 @@ import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router"
 import { ArrowLeft, BookOpen, ExternalLink, FileText, Loader2, Quote, Star } from "lucide-react"
 import { ApiError, siteApi } from "@/lib/api"
+import LanguageSwitcher from "@/components/LanguageSwitcher"
+import { useI18n } from "@/i18n/i18n-context"
 import type { Resource } from "@/lib/types"
 
 // Halaman detail artikel research (gaya Google Scholar / doi.org):
@@ -30,6 +32,7 @@ function domainOf(r: Resource): string {
 
 export default function ResearchArticlePage() {
   const { slug } = useParams<{ slug: string }>()
+  const { lang, locale, t } = useI18n()
   const [resource, setResource] = useState<Resource | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
 
@@ -37,7 +40,7 @@ export default function ResearchArticlePage() {
     let cancelled = false
     ;(async () => {
       try {
-        const bundle = await siteApi.get()
+        const bundle = await siteApi.get(lang)
         if (cancelled) return
         setResource(
           bundle.resources.find((r) => r.slug === slug) ?? null,
@@ -47,8 +50,8 @@ export default function ResearchArticlePage() {
         if (cancelled) return
         setError(
           e instanceof ApiError
-            ? `Gagal memuat artikel dari server. (${e.message})`
-            : "Server tidak dapat dihubungi — artikel tidak dapat dimuat.",
+            ? t("Failed to load the article from the server. ({message})", { message: e.message })
+            : t("The server could not be reached — the article could not be loaded."),
         )
         setResource(null)
       }
@@ -56,7 +59,7 @@ export default function ResearchArticlePage() {
     return () => {
       cancelled = true
     }
-  }, [slug])
+  }, [slug, lang, t])
 
   const back = (
     <Link
@@ -64,7 +67,7 @@ export default function ResearchArticlePage() {
       className="inline-flex items-center gap-1.5 text-sm text-[#1a0dab] hover:underline"
     >
       <ArrowLeft className="h-4 w-4" />
-      Kembali ke hasil penelusuran
+      {t("Back to search results")}
     </Link>
   )
 
@@ -75,11 +78,12 @@ export default function ResearchArticlePage() {
           <Link
             to="/"
             className="flex items-center gap-2 shrink-0"
-            title="Kembali ke beranda"
+            title={t("Back to home")}
           >
             <BookOpen className="h-6 w-6 rounded-full bg-[#1a73e8]/10 p-1 text-[#1a73e8]" />
-            <span className="text-xl text-[#5f6368]">Artikel</span>
+            <span className="text-xl text-[#5f6368]">{t("Articles")}</span>
           </Link>
+          <LanguageSwitcher className="ml-auto" />
         </div>
       </header>
 
@@ -95,13 +99,13 @@ export default function ResearchArticlePage() {
         {resource === undefined ? (
           <div className="flex items-center justify-center gap-3 py-24 text-[#5f6368]">
             <Loader2 className="h-5 w-5 animate-spin" />
-            Memuat artikel…
+            {t("Loading article…")}
           </div>
         ) : resource === null ? (
           <div className="py-24 text-center text-[#5f6368]">
-            <p className="font-medium text-[#202124]">Artikel tidak ditemukan.</p>
+            <p className="font-medium text-[#202124]">{t("Article not found.")}</p>
             <p className="mt-1 text-sm">
-              Artikel mungkin sudah dihapus atau slug-nya berubah.
+              {t("The article may have been removed or its address changed.")}
             </p>
           </div>
         ) : (
@@ -112,16 +116,18 @@ export default function ResearchArticlePage() {
 
             <div className="mt-2 text-[15px] leading-snug">
               <span className="text-[#006621]">
-                {authorsOf(resource).join(", ") || "Tanpa penulis"}
+                {authorsOf(resource).join(", ") || t("Unknown author")}
               </span>
-              <span className="text-[#5f6368]">
-                {" "}
-                - {resource.journal}
-              </span>
+              {resource.journal && (
+                <span className="text-[#5f6368]">
+                  {" "}
+                  - {resource.journal}
+                </span>
+              )}
               {resource.published_date && (
                 <span className="text-[#5f6368]">
                   ,{" "}
-                  {new Intl.DateTimeFormat("id-ID", {
+                  {new Intl.DateTimeFormat(locale, {
                     year: "numeric",
                     month: "long",
                   }).format(new Date(resource.published_date))}
@@ -133,21 +139,21 @@ export default function ResearchArticlePage() {
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
               {resource.citations > 0 && (
                 <span className="text-[#1a0dab]">
-                  Dirujuk {resource.citations} kali
+                  {t("Cited by {count}", { count: resource.citations })}
                 </span>
               )}
               {resource.versions_count > 0 && (
                 <span className="text-[#1a0dab]">
-                  {resource.versions_count} versi
+                  {t("All {count} versions", { count: resource.versions_count })}
                 </span>
               )}
               <button type="button" className="flex cursor-pointer items-center gap-1 text-[#1a0dab] hover:underline">
                 <Star className="h-3.5 w-3.5" />
-                Simpan
+                {t("Save")}
               </button>
               <button type="button" className="flex cursor-pointer items-center gap-1 text-[#1a0dab] hover:underline">
                 <Quote className="h-3.5 w-3.5" />
-                Kutip
+                {t("Cite")}
               </button>
             </div>
 
@@ -156,7 +162,7 @@ export default function ResearchArticlePage() {
             {/* Akses artikel asli */}
             {(doiLink(resource) || resource.source_url) && (
               <div className="space-y-2 text-sm">
-                <h2 className="font-medium text-[#202124]">Akses artikel</h2>
+                <h2 className="font-medium text-[#202124]">{t("Access the article")}</h2>
                 {doiLink(resource) && (
                   <p className="text-[#1a0dab]">
                     <a
@@ -180,7 +186,7 @@ export default function ResearchArticlePage() {
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       {domainOf(resource)}
-                      <span className="sr-only">— buka sumber asli artikel</span>
+                      <span className="sr-only">— {t("open the original source")}</span>
                     </a>
                   </p>
                 )}
@@ -191,7 +197,7 @@ export default function ResearchArticlePage() {
               <>
                 <hr className="my-6 border-[#ebebeb]" />
                 <section className="space-y-2">
-                  <h2 className="font-medium text-[#202124]">Abstrak</h2>
+                  <h2 className="font-medium text-[#202124]">{t("Abstract")}</h2>
                   <p className="text-[15px] leading-relaxed text-[#4d5156]">
                     {resource.summary}
                   </p>

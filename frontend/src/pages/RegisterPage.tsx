@@ -5,11 +5,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useAuth } from "@/context/auth-context"
+import LanguageSwitcher from "@/components/LanguageSwitcher"
+import { useI18n } from "@/i18n/i18n-context"
 import { Loader2, Eye, EyeOff } from "lucide-react"
 import logocki from "@/assets/ckigroup.svg"
 
 export default function RegisterPage() {
   const { register } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
@@ -24,15 +27,15 @@ export default function RegisterPage() {
     setError("")
 
     if (!name || !email || !password || !confirmPassword) {
-      setError("Please fill in all fields")
+      setError(t("Please fill in all fields"))
       return
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match")
+      setError(t("Passwords do not match"))
       return
     }
     if (password.length < 6) {
-      setError("Password must be at least 6 characters")
+      setError(t("Password must be at least 6 characters"))
       return
     }
 
@@ -41,7 +44,7 @@ export default function RegisterPage() {
       await register(name, email, password)
       navigate("/admin")
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed")
+      setError(err instanceof Error ? t(err.message) : t("Registration failed"))
     } finally {
       setLoading(false)
     }
@@ -49,6 +52,9 @@ export default function RegisterPage() {
 
   return (
     <div className="flex min-h-svh flex-col items-center justify-center bg-[#f4f0e4] px-4">
+      <div className="mb-4 flex w-full max-w-sm justify-start">
+        <LanguageSwitcher />
+      </div>
       <Link
         to="/"
         className="mb-8 flex items-center gap-3 hover:opacity-80 transition-opacity"
@@ -66,8 +72,8 @@ export default function RegisterPage() {
 
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <CardTitle>Create an account</CardTitle>
-          <CardDescription>Enter your details to get started</CardDescription>
+          <CardTitle>{t("Create an account")}</CardTitle>
+          <CardDescription>{t("Enter your details to get started")}</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -78,7 +84,7 @@ export default function RegisterPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="name">Full Name</Label>
+              <Label htmlFor="name">{t("Full Name")}</Label>
               <Input
                 id="name"
                 type="text"
@@ -90,7 +96,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">{t("Email")}</Label>
               <Input
                 id="email"
                 type="email"
@@ -102,7 +108,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">{t("Password")}</Label>
               <div className="relative">
                 <Input
                   id="password"
@@ -128,7 +134,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Label htmlFor="confirmPassword">{t("Confirm Password")}</Label>
               <Input
                 id="confirmPassword"
                 type={showPassword ? "text" : "password"}
@@ -143,20 +149,20 @@ export default function RegisterPage() {
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating account...
+                  {t("Creating account...")}
                 </>
               ) : (
-                "Create Account"
+                t("Create Account")
               )}
             </Button>
 
             <p className="text-center text-sm text-muted-foreground">
-              Already have an account?{" "}
+              {t("Already have an account?")}{" "}
               <Link
                 to="/login"
                 className="font-medium text-primary hover:underline"
               >
-                Sign in
+                {t("Sign in")}
               </Link>
             </p>
           </form>

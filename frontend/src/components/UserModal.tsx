@@ -37,6 +37,7 @@ export function ModalShell({
   footer,
   size = "lg",
 }: ModalShellProps) {
+  const { t } = useI18n()
   // Close on ESC — keyboard ergonomics for power users
   useEffect(() => {
     if (!open) return
@@ -68,7 +69,7 @@ export function ModalShell({
               variant="ghost"
               size="icon"
               onClick={onClose}
-              aria-label="Close dialog"
+              aria-label={t("Close dialog")}
             >
               <X className="h-4 w-4" />
             </Button>
@@ -91,6 +92,7 @@ export function ModalShell({
 
 import { usersApi, authApi, ApiError } from "@/lib/api"
 import type { Role, User } from "@/lib/types"
+import { useI18n } from "@/i18n/i18n-context"
 
 interface UserModalProps {
   open: boolean
@@ -109,6 +111,7 @@ export function UserModal({
   onClose,
   onSaved,
 }: UserModalProps) {
+  const { t } = useI18n()
   const [name, setName] = useState(initialUser?.name ?? "")
   const [email, setEmail] = useState(initialUser?.email ?? "")
   const [password, setPassword] = useState("")
@@ -148,11 +151,11 @@ export function UserModal({
   const handleSave = async () => {
     setError(null)
     if (!name.trim() || !email.trim()) {
-      setError("Name and email are required")
+      setError(t("Name and email are required"))
       return
     }
     if (mode === "create" && !password) {
-      setError("Password is required for new users")
+      setError(t("Password is required for new users"))
       return
     }
     setSaving(true)
@@ -191,7 +194,7 @@ export function UserModal({
           ? `${e.message} (HTTP ${e.status})`
           : e instanceof Error
           ? e.message
-          : "Save failed"
+          : t("Save failed")
       setError(msg)
     } finally {
       setSaving(false)
@@ -202,27 +205,27 @@ export function UserModal({
     <ModalShell
       open={open}
       onClose={onClose}
-      title={mode === "create" ? "Create user" : `Edit ${initialUser?.name ?? "user"}`}
+      title={mode === "create" ? t("Create user") : t("Edit {name}", { name: initialUser?.name ?? t("user") })}
       description={
         mode === "create"
-          ? "A new account will be created. The user can change their own password later."
-          : "Leave the password blank to keep the existing password."
+          ? t("A new account will be created. The user can change their own password later.")
+          : t("Leave the password blank to keep the existing password.")
       }
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button onClick={handleSave} disabled={saving}>
             {saving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t("Saving...")}
               </>
             ) : mode === "create" ? (
-              "Create"
+              t("Create")
             ) : (
-              "Save"
+              t("Save")
             )}
           </Button>
         </>
@@ -230,13 +233,13 @@ export function UserModal({
     >
       {error && (
         <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
+          {t(error)}
         </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="user-name">Name</Label>
+          <Label htmlFor="user-name">{t("Name")}</Label>
           <Input
             id="user-name"
             value={name}
@@ -245,7 +248,7 @@ export function UserModal({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="user-email">Email</Label>
+          <Label htmlFor="user-email">{t("Email")}</Label>
           <Input
             id="user-email"
             type="email"
@@ -262,9 +265,9 @@ export function UserModal({
       {mode === "edit" && (
         <div className="space-y-2">
           <Label htmlFor="user-password">
-            New password{" "}
+            {t("New password")}{" "}
             <span className="text-muted-foreground font-normal">
-              (optional — leave blank to keep)
+              {t("(optional — leave blank to keep)")}
             </span>
           </Label>
           <Input
@@ -280,7 +283,7 @@ export function UserModal({
 
       {mode === "create" && (
         <div className="space-y-2">
-          <Label htmlFor="user-password-create">Password</Label>
+          <Label htmlFor="user-password-create">{t("Password")}</Label>
           <Input
             id="user-password-create"
             type="password"
@@ -293,10 +296,10 @@ export function UserModal({
       )}
 
       <div className="space-y-2">
-        <Label>Roles</Label>
+        <Label>{t("Roles")}</Label>
         {availableRoles.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            No roles defined yet. Create roles from the Roles tab first.
+            {t("No roles defined yet. Create roles from the Roles tab first.")}
           </p>
         ) : (
           <div className="flex flex-wrap gap-2 rounded-lg border p-3 bg-muted/30">
@@ -325,7 +328,7 @@ export function UserModal({
                         : "text-muted-foreground"
                     }`}
                   >
-                    {role.permissions.length} perms
+                    {t("{count} perms", { count: role.permissions.length })}
                   </span>
                 </label>
               )
@@ -344,7 +347,7 @@ export function UserModal({
             className="h-4 w-4 rounded border"
           />
           <Label htmlFor="user-active" className="cursor-pointer">
-            Account is active
+            {t("Account is active")}
           </Label>
         </div>
       )}

@@ -18,11 +18,13 @@ import { RolesTable } from "@/components/RolesTable"
 import { ApiError, rolesApi, permissionsApi, usersApi } from "@/lib/api"
 import type { Permission, Role, User } from "@/lib/types"
 import { useAuth } from "@/context/auth-context"
+import { useI18n } from "@/i18n/i18n-context"
 
 type Tab = "users" | "roles"
 
 export default function AdminUsers() {
   const { hasPermission } = useAuth()
+  const { t } = useI18n()
   const canViewUsers = hasPermission("users:read")
   const canWriteUsers = hasPermission("users:write")
   const canViewRoles = hasPermission("roles:read")
@@ -63,7 +65,7 @@ export default function AdminUsers() {
         setUserErr(
           e instanceof ApiError
             ? `${e.message} (HTTP ${e.status})`
-            : "Load failed",
+            : t("Load failed"),
         )
       } finally {
         if (!cancelled) setUserLoading(false)
@@ -72,7 +74,7 @@ export default function AdminUsers() {
     return () => {
       cancelled = true
     }
-  }, [canViewUsers, reloadNonce])
+  }, [canViewUsers, reloadNonce, t])
 
   // Roles
   const [roles, setRoles] = useState<Role[]>([])
@@ -97,7 +99,7 @@ export default function AdminUsers() {
         setRoleErr(
           e instanceof ApiError
             ? `${e.message} (HTTP ${e.status})`
-            : "Load failed",
+            : t("Load failed"),
         )
       } finally {
         if (!cancelled) setRoleLoading(false)
@@ -106,7 +108,7 @@ export default function AdminUsers() {
     return () => {
       cancelled = true
     }
-  }, [canViewRoles, reloadNonce])
+  }, [canViewRoles, reloadNonce, t])
 
   const reload = useCallback(() => {
     setUserLoading(true)
@@ -119,22 +121,22 @@ export default function AdminUsers() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Access control</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{t("Access control")}</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          Manage users and the roles + permissions they hold.
+          {t("Manage users and the roles + permissions they hold.")}
         </p>
       </div>
 
       <div className="inline-flex rounded-lg border bg-muted/30 p-1 gap-1">
         {canViewUsers && (
           <TabButton active={tab === "users"} onClick={() => setTab("users")}>
-            Users
+            {t("Users")}
             <CountBadge loading={userLoading} value={users.length} />
           </TabButton>
         )}
         {canViewRoles && (
           <TabButton active={tab === "roles"} onClick={() => setTab("roles")}>
-            Roles
+            {t("Roles")}
             <CountBadge loading={roleLoading} value={roles.length} />
           </TabButton>
         )}
@@ -143,10 +145,9 @@ export default function AdminUsers() {
       {tab === "users" && canViewUsers && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Users</CardTitle>
+            <CardTitle className="text-base">{t("Users")}</CardTitle>
             <CardDescription>
-              All accounts on this platform. Edit name, status, or roles; only
-              administrators can delete accounts.
+              {t("All accounts on this platform. Edit name, status, or roles; only administrators can delete accounts.")}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -168,10 +169,9 @@ export default function AdminUsers() {
       {tab === "roles" && canViewRoles && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Roles &amp; permissions</CardTitle>
+            <CardTitle className="text-base">{t("Roles & permissions")}</CardTitle>
             <CardDescription>
-              Roles group permissions. Users receive the union of all permissions
-              from every role assigned to them.
+              {t("Roles group permissions. Users receive the union of all permissions from every role assigned to them.")}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -194,12 +194,12 @@ export default function AdminUsers() {
       {/* Hide creation affordances when caller lacks write permissions */}
       {!canWriteUsers && tab === "users" && (
         <p className="text-xs text-muted-foreground">
-          You can view users but cannot create or edit them.
+          {t("You can view users but cannot create or edit them.")}
         </p>
       )}
       {!canWriteRoles && tab === "roles" && (
         <p className="text-xs text-muted-foreground">
-          You can view roles but cannot create or edit them.
+          {t("You can view roles but cannot create or edit them.")}
         </p>
       )}
     </div>

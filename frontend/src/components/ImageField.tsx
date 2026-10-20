@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ApiError, mediaApi } from "@/lib/api"
+import { useI18n } from "@/i18n/i18n-context"
 
 interface ImageFieldProps {
   id: string
@@ -19,11 +20,12 @@ interface ImageFieldProps {
 // a jagged icon, mirroring the landing-page fallback behaviour.
 export default function ImageField({
   id,
-  label = "Image",
+  label,
   value,
   onChange,
 }: ImageFieldProps) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const { t } = useI18n()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [failedPreview, setFailedPreview] = useState<string | null>(null)
@@ -37,7 +39,7 @@ export default function ImageField({
       onChange(res.url)
       setFailedPreview(null)
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Upload failed")
+      setError(e instanceof ApiError ? t(e.message) : t("Upload failed"))
     } finally {
       setUploading(false)
       // Reset so picking the same file twice in a row still fires onChange.
@@ -47,13 +49,13 @@ export default function ImageField({
 
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>{label ?? t("Image")}</Label>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="/api/media/… (or upload)"
+          placeholder={t("/api/media/… (or upload)")}
           className="min-w-40 flex-1"
         />
         <Button
@@ -68,7 +70,7 @@ export default function ImageField({
           ) : (
             <ImagePlus className="mr-1 h-4 w-4" />
           )}
-          {uploading ? "Uploading…" : "Upload"}
+          {uploading ? t("Uploading…") : t("Upload")}
         </Button>
         <input
           ref={fileRef}

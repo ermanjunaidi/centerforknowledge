@@ -41,6 +41,7 @@ import {
   readUsersXlsxFile,
 } from "@/lib/userExcel"
 import type { User } from "@/lib/types"
+import { useI18n } from "@/i18n/i18n-context"
 
 interface ImportUserModalProps {
   open: boolean
@@ -63,6 +64,7 @@ export function ImportUserModal({
   onClose,
   onComplete,
 }: ImportUserModalProps) {
+  const { t } = useI18n()
   const [phase, setPhase] = useState<Phase>({ kind: "loading", what: "data" })
   // Guard against double-clicks on Apply during the brief window before
   // React renders the disabled "Working…" state.
@@ -104,14 +106,14 @@ export function ImportUserModal({
         setPhase({
           kind: "error",
           message:
-            e instanceof Error ? e.message : "Failed to read xlsx file",
+            e instanceof Error ? e.message : t("Failed to read xlsx file"),
         })
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [open, file])
+  }, [open, file, t])
 
   const handleApply = async () => {
     if (phase.kind !== "preview") return
@@ -138,21 +140,21 @@ export function ImportUserModal({
   const title = (() => {
     switch (phase.kind) {
       case "loading":
-        return phase.what === "data" ? "Loading data…" : "Reading file…"
+        return phase.what === "data" ? t("Loading data…") : t("Reading file…")
       case "preview":
-        return `Review ${phase.rows.length} rows`
+        return t("Review {count} rows", { count: phase.rows.length })
       case "applying":
-        return "Applying import…"
+        return t("Applying import…")
       case "summary":
-        return "Import complete"
+        return t("Import complete")
       case "error":
-        return "Import failed"
+        return t("Import failed")
     }
   })()
 
   const descriptionNode = file && (
     <span>
-      Importing from <code className="font-mono">{file.name}</code>
+      {t("Importing from")} <code className="font-mono">{file.name}</code>
     </span>
   )
 
@@ -175,8 +177,8 @@ export function ImportUserModal({
         <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {phase.what === "data"
-            ? "Loading user & role catalogue…"
-            : `Parsing ${file?.name}…`}
+            ? t("Loading user & role catalogue…")
+            : t("Parsing {file}…", { file: file?.name ?? "" })}
         </div>
       )}
 
@@ -186,7 +188,7 @@ export function ImportUserModal({
       {phase.kind === "applying" && (
         <div className="flex items-center justify-center gap-2 py-12 text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
-          Processing {phase.rows.length} rows… please don't close this window.
+          {t("Processing {count} rows… please don't close this window.", { count: phase.rows.length })}
         </div>
       )}
       {phase.kind === "summary" && <SummaryBlock outcomes={phase.outcomes} />}
@@ -197,6 +199,7 @@ export function ImportUserModal({
 // ─── Preview table ───────────────────────────────────────────────────────────
 
 function PreviewTable({ rows }: { rows: ParsedUserRow[] }) {
+  const { t } = useI18n()
   const errorRows = rows.filter((r) => r.errors.length > 0).length
   const updateRows = rows.filter((r) => r.action === "update").length
   const createRows = rows.length - updateRows - errorRows
@@ -204,14 +207,14 @@ function PreviewTable({ rows }: { rows: ParsedUserRow[] }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
-          {createRows} new
+          {t("{count} new", { count: createRows })}
         </Badge>
         <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20">
-          {updateRows} updates
+          {t("{count} updates", { count: updateRows })}
         </Badge>
         {errorRows > 0 && (
           <Badge variant="destructive" className="text-xs">
-            {errorRows} blocked
+            {t("{count} blocked", { count: errorRows })}
           </Badge>
         )}
       </div>
@@ -220,17 +223,17 @@ function PreviewTable({ rows }: { rows: ParsedUserRow[] }) {
           <TableHeader>
             <TableRow>
               <TableHead className="w-12">#</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>{t("Action")}</TableHead>
+              <TableHead>{t("Email")}</TableHead>
+              <TableHead>{t("Name")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="h-24 text-center text-muted-foreground">
-                  No data rows found in the file.
+                  {t("No data rows found in the file.")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -245,32 +248,32 @@ function PreviewTable({ rows }: { rows: ParsedUserRow[] }) {
                       {hasError ? (
                         <Badge variant="destructive" className="text-[10px]">
                           <XCircle className="mr-1 h-3 w-3" />
-                          blocked
+                          {t("blocked")}
                         </Badge>
                       ) : (
                         <Badge
                           variant="secondary"
                           className="text-[10px] capitalize"
                         >
-                          {r.action}
+                          {t(r.action)}
                         </Badge>
                       )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
-                      {r.raw.email || <span className="text-muted-foreground italic">(missing)</span>}
+                      {r.raw.email || <span className="text-muted-foreground italic">{t("(missing)")}</span>}
                     </TableCell>
                     <TableCell className="text-sm">
-                      {r.raw.name || <span className="text-muted-foreground italic">(missing)</span>}
+                      {r.raw.name || <span className="text-muted-foreground italic">{t("(missing)")}</span>}
                     </TableCell>
                     <TableCell className="text-xs space-y-1">
                       {r.errors.map((e, i) => (
                         <div key={`e${i}`} className="text-destructive">
-                          {e}
+                          {t(e)}
                         </div>
                       ))}
                       {r.warnings.map((w, i) => (
                         <div key={`w${i}`} className="text-amber-600 dark:text-amber-400">
-                          {w}
+                          {t(w)}
                         </div>
                       ))}
                       {!hasError && r.warnings.length === 0 && (
@@ -291,6 +294,7 @@ function PreviewTable({ rows }: { rows: ParsedUserRow[] }) {
 // ─── Summary block ───────────────────────────────────────────────────────────
 
 function SummaryBlock({ outcomes }: { outcomes: ImportRowOutcome[] }) {
+  const { t } = useI18n()
   const success = outcomes.filter((o) => o.status === "success").length
   const failed = outcomes.filter((o) => o.status === "error").length
   return (
@@ -298,12 +302,12 @@ function SummaryBlock({ outcomes }: { outcomes: ImportRowOutcome[] }) {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20">
           <CheckCircle2 className="mr-1 h-3 w-3" />
-          {success} succeeded
+          {t("{count} succeeded", { count: success })}
         </Badge>
         {failed > 0 && (
           <Badge variant="destructive">
             <AlertTriangle className="mr-1 h-3 w-3" />
-            {failed} failed
+            {t("{count} failed", { count: failed })}
           </Badge>
         )}
       </div>
@@ -312,9 +316,9 @@ function SummaryBlock({ outcomes }: { outcomes: ImportRowOutcome[] }) {
           <TableHeader>
             <TableRow>
               <TableHead className="w-12">#</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Action</TableHead>
-              <TableHead>Result</TableHead>
+              <TableHead>{t("Email")}</TableHead>
+              <TableHead>{t("Action")}</TableHead>
+              <TableHead>{t("Result")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -326,14 +330,14 @@ function SummaryBlock({ outcomes }: { outcomes: ImportRowOutcome[] }) {
                 <TableCell className="font-mono text-xs">
                   {o.email || <span className="italic text-muted-foreground">—</span>}
                 </TableCell>
-                <TableCell className="capitalize text-xs">{o.action}</TableCell>
+                <TableCell className="capitalize text-xs">{t(o.action)}</TableCell>
                 <TableCell className="text-xs">
                   {o.status === "success" ? (
                     <span className="text-emerald-600 dark:text-emerald-400">
-                      {o.message}
+                      {t(o.message)}
                     </span>
                   ) : (
-                    <span className="text-destructive">{o.message}</span>
+                    <span className="text-destructive">{t(o.message)}</span>
                   )}
                 </TableCell>
               </TableRow>
@@ -342,8 +346,7 @@ function SummaryBlock({ outcomes }: { outcomes: ImportRowOutcome[] }) {
         </Table>
       </div>
       <p className="text-xs text-muted-foreground">
-        Tip: fix failed rows in your spreadsheet and re-import. Succeeded rows are
-        idempotent on email — running the import twice will not create duplicates.
+        {t("Tip: fix failed rows in your spreadsheet and re-import. Succeeded rows are idempotent on email — running the import twice will not create duplicates.")}
       </p>
     </div>
   )
@@ -360,10 +363,11 @@ function Footer({
   onClose: () => void
   onApply: () => void
 }) {
+  const { t } = useI18n()
   if (phase.kind === "loading" || phase.kind === "error") {
     return (
       <Button variant="outline" onClick={onClose}>
-        Cancel
+        {t("Cancel")}
       </Button>
     )
   }
@@ -374,11 +378,12 @@ function Footer({
     return (
       <>
         <Button variant="outline" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button onClick={onApply} disabled={disabled}>
           <FileUp className="mr-2 h-4 w-4" />
-          Apply import{disabled ? " (no runnable rows)" : ` (${runnable})`}
+          {t("Apply import")}
+          {disabled ? ` (${t("no runnable rows")})` : ` (${runnable})`}
         </Button>
       </>
     )
@@ -387,21 +392,22 @@ function Footer({
     return (
       <Button variant="outline" disabled>
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        Working…
+        {t("Working…")}
       </Button>
     )
   }
   // summary
-  return <Button onClick={onClose}>Done</Button>
+  return <Button onClick={onClose}>{t("Done")}</Button>
 }
 
 function ErrorBlock({ message }: { message: string }) {
+  const { t } = useI18n()
   return (
     <div className="flex items-start gap-3 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">
       <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
       <div>
-        <p className="font-medium">Couldn't read the file</p>
-        <p className="mt-1 text-xs opacity-80">{message}</p>
+        <p className="font-medium">{t("Couldn't read the file")}</p>
+        <p className="mt-1 text-xs opacity-80">{t(message)}</p>
       </div>
     </div>
   )
@@ -429,6 +435,7 @@ export function UserExportImportButtons({
   const fileRef = useRef<HTMLInputElement>(null)
   const [pendingFile, setPendingFile] = useState<File | null>(null)
   const [busy, setBusy] = useState<"export" | "template" | null>(null)
+  const { t } = useI18n()
 
   const handleExport = async () => {
     setBusy("export")
@@ -454,14 +461,14 @@ export function UserExportImportButtons({
         onClick={() => void handleTemplate()}
         disabled={busy !== null}
         className="gap-2"
-        title="Download a blank xlsx with example rows so you know the column shape"
+        title={t("Download a blank xlsx with example rows so you know the column shape")}
       >
         {busy === "template" ? (
           <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
           <Download className="h-4 w-4" />
         )}
-        Template
+        {t("Template")}
       </Button>
       <Button
         variant="outline"
@@ -474,17 +481,17 @@ export function UserExportImportButtons({
         ) : (
           <Download className="h-4 w-4" />
         )}
-        Export xlsx
+        {t("Export xlsx")}
       </Button>
       <Button onClick={() => fileRef.current?.click()} className="gap-2">
         <FileUp className="h-4 w-4" />
-        Import xlsx
+        {t("Import xlsx")}
       </Button>
       <input
         ref={fileRef}
         type="file"
         accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        aria-label="Choose .xlsx file to import"
+        aria-label={t("Choose .xlsx file to import")}
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0]

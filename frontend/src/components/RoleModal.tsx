@@ -12,6 +12,7 @@ import { rolesApi } from "@/lib/api"
 import { ApiError } from "@/lib/api"
 import { PERMISSION_GROUPS, type Permission, type Role } from "@/lib/types"
 import { Loader2 } from "lucide-react"
+import { useI18n } from "@/i18n/i18n-context"
 
 interface RoleModalProps {
   open: boolean
@@ -37,6 +38,7 @@ export function RoleModal({
   onClose,
   onSaved,
 }: RoleModalProps) {
+  const { t } = useI18n()
   const [name, setName] = useState(initialRole?.name ?? "")
   const [description, setDescription] = useState(initialRole?.description ?? "")
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
@@ -92,7 +94,7 @@ export function RoleModal({
   const handleSave = async () => {
     setError(null)
     if (!name.trim()) {
-      setError("Role name is required")
+      setError(t("Role name is required"))
       return
     }
     setSaving(true)
@@ -126,7 +128,7 @@ export function RoleModal({
           ? `${e.message} (HTTP ${e.status})`
           : e instanceof Error
           ? e.message
-          : "Save failed"
+          : t("Save failed")
       setError(msg)
     } finally {
       setSaving(false)
@@ -137,24 +139,24 @@ export function RoleModal({
     <ModalShell
       open={open}
       onClose={onClose}
-      title={mode === "create" ? "Create role" : `Edit role ${initialRole?.name ?? ""}`}
-      description="Roles group permissions. Users gain the union of all permissions from every role they hold."
+      title={mode === "create" ? t("Create role") : t("Edit role {name}", { name: initialRole?.name ?? "" })}
+      description={t("Roles group permissions. Users gain the union of all permissions from every role they hold.")}
       size="lg"
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button onClick={handleSave} disabled={saving}>
             {saving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {t("Saving...")}
               </>
             ) : mode === "create" ? (
-              "Create"
+              t("Create")
             ) : (
-              "Save"
+              t("Save")
             )}
           </Button>
         </>
@@ -162,13 +164,13 @@ export function RoleModal({
     >
       {error && (
         <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
+          {t(error)}
         </div>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="role-name">Name</Label>
+          <Label htmlFor="role-name">{t("Name")}</Label>
           <Input
             id="role-name"
             value={name}
@@ -177,21 +179,21 @@ export function RoleModal({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="role-desc">Description</Label>
+          <Label htmlFor="role-desc">{t("Description")}</Label>
           <Input
             id="role-desc"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Short summary shown in the admin UI"
+            placeholder={t("Short summary shown in the admin UI")}
           />
         </div>
       </div>
 
       <div className="space-y-3">
-        <Label>Permissions</Label>
+        <Label>{t("Permissions")}</Label>
         {groups.length === 0 ? (
           <p className="text-xs text-muted-foreground">
-            No permissions found in catalog.
+            {t("No permissions found in catalog.")}
           </p>
         ) : (
           <div className="space-y-3 rounded-lg border p-3 bg-muted/30">
@@ -205,13 +207,13 @@ export function RoleModal({
               return (
                 <div key={group.prefix} className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    <span>{group.label}</span>
+                    <span>{t(group.label)}</span>
                     <button
                       type="button"
                       onClick={() => toggleGroup(group)}
                       className="text-[11px] text-primary hover:underline"
                     >
-                      {allSelected ? "Deselect all" : "Select all"}
+                      {allSelected ? t("Deselect all") : t("Select all")}
                     </button>
                   </div>
                   <div className="grid gap-2 sm:grid-cols-2">
@@ -233,14 +235,14 @@ export function RoleModal({
                             onChange={() => togglePermission(p.key)}
                           />
                           <span className="flex-1">
-                            <span className="block font-medium">{p.name}</span>
+                            <span className="block font-medium">{t(p.name)}</span>
                             <span className="block text-xs text-muted-foreground">
                               {p.key}
                             </span>
                           </span>
                           {partial && !checked && (
                             <span className="text-[10px] uppercase text-primary">
-                              group
+                              {t("group")}
                             </span>
                           )}
                         </label>
@@ -253,7 +255,7 @@ export function RoleModal({
           </div>
         )}
         <p className="text-xs text-muted-foreground">
-          {selectedKeys.size} permission{selectedKeys.size === 1 ? "" : "s"} selected
+          {t("{count} permissions selected", { count: selectedKeys.size })}
         </p>
       </div>
     </ModalShell>

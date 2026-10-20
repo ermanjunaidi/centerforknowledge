@@ -65,26 +65,28 @@ var TopicDisplays = map[string]bool{
 
 // CreateTopicInput is the payload accepted by POST /api/content/topics.
 type CreateTopicInput struct {
-	Name        string `json:"name"`
-	Slug        string `json:"slug"`
-	Description string `json:"description"`
-	Color       string `json:"color"`
-	Image       string `json:"image"`
-	Alt         string `json:"alt"`
-	Display     string `json:"display"`
-	SortOrder   int    `json:"sort_order"`
+	Name         string              `json:"name"`
+	Slug         string              `json:"slug"`
+	Description  string              `json:"description"`
+	Color        string              `json:"color"`
+	Image        string              `json:"image"`
+	Alt          string              `json:"alt"`
+	Display      string              `json:"display"`
+	SortOrder    int                 `json:"sort_order"`
+	Translations models.Translations `json:"translations"`
 }
 
 // UpdateTopicInput is the payload accepted by PUT /api/content/topics/:id.
 type UpdateTopicInput struct {
-	Name        *string `json:"name"`
-	Slug        *string `json:"slug"`
-	Description *string `json:"description"`
-	Color       *string `json:"color"`
-	Image       *string `json:"image"`
-	Alt         *string `json:"alt"`
-	Display     *string `json:"display"`
-	SortOrder   *int    `json:"sort_order"`
+	Name         *string              `json:"name"`
+	Slug         *string              `json:"slug"`
+	Description  *string              `json:"description"`
+	Color        *string              `json:"color"`
+	Image        *string              `json:"image"`
+	Alt          *string              `json:"alt"`
+	Display      *string              `json:"display"`
+	SortOrder    *int                 `json:"sort_order"`
+	Translations *models.Translations `json:"translations"`
 }
 
 // ListTopics returns every topic ordered for display.
@@ -113,14 +115,15 @@ func (s *ContentService) CreateTopic(input *CreateTopicInput) (*models.Topic, er
 		return nil, errors.New("display must be one of: tile, link, hidden")
 	}
 	topic := &models.Topic{
-		Name:        strings.TrimSpace(input.Name),
-		Slug:        slug,
-		Description: input.Description,
-		Color:       input.Color,
-		Image:       input.Image,
-		Alt:         input.Alt,
-		Display:     display,
-		SortOrder:   input.SortOrder,
+		Name:         strings.TrimSpace(input.Name),
+		Slug:         slug,
+		Description:  input.Description,
+		Color:        input.Color,
+		Image:        input.Image,
+		Alt:          input.Alt,
+		Display:      display,
+		SortOrder:    input.SortOrder,
+		Translations: sanitizeTranslations(input.Translations, models.TopicTranslatableFields),
 	}
 	if err := s.contentRepo.Create(&topic); err != nil {
 		return nil, err
@@ -171,6 +174,9 @@ func (s *ContentService) UpdateTopic(id uint, input *UpdateTopicInput) (*models.
 	if input.SortOrder != nil {
 		topic.SortOrder = *input.SortOrder
 	}
+	if input.Translations != nil {
+		topic.Translations = sanitizeTranslations(*input.Translations, models.TopicTranslatableFields)
+	}
 	if err := s.contentRepo.Update(&topic); err != nil {
 		return nil, err
 	}
@@ -193,24 +199,26 @@ func (s *ContentService) DeleteTopic(id uint) error {
 
 // CreateInitiativeInput is the payload accepted by POST /api/content/initiatives.
 type CreateInitiativeInput struct {
-	Title   string `json:"title"`
-	Slug    string `json:"slug"`
-	Tagline string `json:"tagline"`
-	URL     string `json:"url"`
-	Image   string `json:"image"`
-	Alt     string `json:"alt"`
-	TopicID *uint  `json:"topic_id"`
+	Title        string              `json:"title"`
+	Slug         string              `json:"slug"`
+	Tagline      string              `json:"tagline"`
+	URL          string              `json:"url"`
+	Image        string              `json:"image"`
+	Alt          string              `json:"alt"`
+	TopicID      *uint               `json:"topic_id"`
+	Translations models.Translations `json:"translations"`
 }
 
 // UpdateInitiativeInput is the payload accepted by PUT /api/content/initiatives/:id.
 type UpdateInitiativeInput struct {
-	Title   *string `json:"title"`
-	Slug    *string `json:"slug"`
-	Tagline *string `json:"tagline"`
-	URL     *string `json:"url"`
-	Image   *string `json:"image"`
-	Alt     *string `json:"alt"`
-	TopicID *uint   `json:"topic_id"`
+	Title        *string              `json:"title"`
+	Slug         *string              `json:"slug"`
+	Tagline      *string              `json:"tagline"`
+	URL          *string              `json:"url"`
+	Image        *string              `json:"image"`
+	Alt          *string              `json:"alt"`
+	TopicID      *uint                `json:"topic_id"`
+	Translations *models.Translations `json:"translations"`
 }
 
 // ListInitiatives returns every initiative ordered for display.
@@ -241,13 +249,14 @@ func (s *ContentService) CreateInitiative(input *CreateInitiativeInput) (*models
 		}
 	}
 	initiative := &models.Initiative{
-		Title:   strings.TrimSpace(input.Title),
-		Slug:    slug,
-		Tagline: input.Tagline,
-		URL:     input.URL,
-		Image:   input.Image,
-		Alt:     input.Alt,
-		TopicID: topicID,
+		Title:        strings.TrimSpace(input.Title),
+		Slug:         slug,
+		Tagline:      input.Tagline,
+		URL:          input.URL,
+		Image:        input.Image,
+		Alt:          input.Alt,
+		TopicID:      topicID,
+		Translations: sanitizeTranslations(input.Translations, models.InitiativeTranslatableFields),
 	}
 	if err := s.contentRepo.Create(&initiative); err != nil {
 		return nil, err
@@ -299,6 +308,9 @@ func (s *ContentService) UpdateInitiative(id uint, input *UpdateInitiativeInput)
 			initiative.TopicID = input.TopicID
 		}
 	}
+	if input.Translations != nil {
+		initiative.Translations = sanitizeTranslations(*input.Translations, models.InitiativeTranslatableFields)
+	}
 	if err := s.contentRepo.Update(&initiative); err != nil {
 		return nil, err
 	}
@@ -330,37 +342,39 @@ var ResourceTypes = map[string]bool{
 // Kolom scholar metadata diisi data asli artikel jurnal (research); untuk konten
 // non-jurnal boleh kosong.
 type CreateResourceInput struct {
-	Title         string     `json:"title"`
-	Slug          string     `json:"slug"`
-	ResourceType  string     `json:"resource_type"`
-	Summary       string     `json:"summary"`
-	Featured      bool       `json:"featured"`
-	PublishedDate *time.Time `json:"published_date"`
-	Authors       string     `json:"authors"`
-	Journal       string     `json:"journal"`
-	DOI           string     `json:"doi"`
-	SourceURL     string     `json:"source_url"`
-	Citations     int        `json:"citations"`
-	VersionsCount int        `json:"versions_count"`
-	TopicID       *uint      `json:"topic_id"`
+	Title         string              `json:"title"`
+	Slug          string              `json:"slug"`
+	ResourceType  string              `json:"resource_type"`
+	Summary       string              `json:"summary"`
+	Featured      bool                `json:"featured"`
+	PublishedDate *time.Time          `json:"published_date"`
+	Authors       string              `json:"authors"`
+	Journal       string              `json:"journal"`
+	DOI           string              `json:"doi"`
+	SourceURL     string              `json:"source_url"`
+	Citations     int                 `json:"citations"`
+	VersionsCount int                 `json:"versions_count"`
+	TopicID       *uint               `json:"topic_id"`
+	Translations  models.Translations `json:"translations"`
 }
 
 // UpdateResourceInput is the payload accepted by PUT /api/content/resources/:id.
 type UpdateResourceInput struct {
-	Title              *string    `json:"title"`
-	Slug               *string    `json:"slug"`
-	ResourceType       *string    `json:"resource_type"`
-	Summary            *string    `json:"summary"`
-	Featured           *bool      `json:"featured"`
-	PublishedDate      *time.Time `json:"published_date"`
-	ClearPublishedDate bool       `json:"clear_published_date"`
-	Authors            *string    `json:"authors"`
-	Journal            *string    `json:"journal"`
-	DOI                *string    `json:"doi"`
-	SourceURL          *string    `json:"source_url"`
-	Citations          *int       `json:"citations"`
-	VersionsCount      *int       `json:"versions_count"`
-	TopicID            *uint      `json:"topic_id"`
+	Title              *string              `json:"title"`
+	Slug               *string              `json:"slug"`
+	ResourceType       *string              `json:"resource_type"`
+	Summary            *string              `json:"summary"`
+	Featured           *bool                `json:"featured"`
+	PublishedDate      *time.Time           `json:"published_date"`
+	ClearPublishedDate bool                 `json:"clear_published_date"`
+	Authors            *string              `json:"authors"`
+	Journal            *string              `json:"journal"`
+	DOI                *string              `json:"doi"`
+	SourceURL          *string              `json:"source_url"`
+	Citations          *int                 `json:"citations"`
+	VersionsCount      *int                 `json:"versions_count"`
+	TopicID            *uint                `json:"topic_id"`
+	Translations       *models.Translations `json:"translations"`
 }
 
 // ListResources returns every resource with its topic preloaded.
@@ -407,6 +421,7 @@ func (s *ContentService) CreateResource(input *CreateResourceInput) (*models.Res
 		Citations:     input.Citations,
 		VersionsCount: input.VersionsCount,
 		TopicID:       topicID,
+		Translations:  sanitizeTranslations(input.Translations, models.ResourceTranslatableFields),
 	}
 	if err := s.contentRepo.Create(&resource); err != nil {
 		return nil, err
@@ -481,6 +496,9 @@ func (s *ContentService) UpdateResource(id uint, input *UpdateResourceInput) (*m
 			resource.TopicID = input.TopicID
 		}
 	}
+	if input.Translations != nil {
+		resource.Translations = sanitizeTranslations(*input.Translations, models.ResourceTranslatableFields)
+	}
 	if err := s.contentRepo.Update(&resource); err != nil {
 		return nil, err
 	}
@@ -503,14 +521,16 @@ func (s *ContentService) DeleteResource(id uint) error {
 
 // CreateRegionInput is the payload accepted by POST /api/content/regions.
 type CreateRegionInput struct {
-	Name string `json:"name"`
-	Slug string `json:"slug"`
+	Name         string              `json:"name"`
+	Slug         string              `json:"slug"`
+	Translations models.Translations `json:"translations"`
 }
 
 // UpdateRegionInput is the payload accepted by PUT /api/content/regions/:id.
 type UpdateRegionInput struct {
-	Name *string `json:"name"`
-	Slug *string `json:"slug"`
+	Name         *string              `json:"name"`
+	Slug         *string              `json:"slug"`
+	Translations *models.Translations `json:"translations"`
 }
 
 // ListRegions returns every region ordered for display.
@@ -531,8 +551,9 @@ func (s *ContentService) CreateRegion(input *CreateRegionInput) (*models.Region,
 		return nil, err
 	}
 	region := &models.Region{
-		Name: strings.TrimSpace(input.Name),
-		Slug: slug,
+		Name:         strings.TrimSpace(input.Name),
+		Slug:         slug,
+		Translations: sanitizeTranslations(input.Translations, models.RegionTranslatableFields),
 	}
 	if err := s.contentRepo.Create(&region); err != nil {
 		return nil, err
@@ -560,6 +581,9 @@ func (s *ContentService) UpdateRegion(id uint, input *UpdateRegionInput) (*model
 			return nil, err
 		}
 		region.Slug = strings.TrimSpace(*input.Slug)
+	}
+	if input.Translations != nil {
+		region.Translations = sanitizeTranslations(*input.Translations, models.RegionTranslatableFields)
 	}
 	if err := s.contentRepo.Update(&region); err != nil {
 		return nil, err
@@ -620,3 +644,24 @@ var (
 	ErrSlugTaken       = errors.New("slug already in use")
 	ErrTopicNotFound   = errors.New("topic not found")
 )
+
+// sanitizeTranslations keeps only supported languages and the entity's
+// translatable fields, dropping blank values (blank = fall back to English).
+func sanitizeTranslations(in models.Translations, fields []string) models.Translations {
+	out := models.Translations{}
+	for lang, values := range in {
+		if !models.SupportedLanguages[lang] {
+			continue
+		}
+		kept := map[string]string{}
+		for _, f := range fields {
+			if v := values[f]; strings.TrimSpace(v) != "" {
+				kept[f] = v
+			}
+		}
+		if len(kept) > 0 {
+			out[lang] = kept
+		}
+	}
+	return out
+}

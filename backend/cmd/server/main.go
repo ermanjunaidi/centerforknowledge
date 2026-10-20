@@ -124,7 +124,11 @@ func main() {
 		log.Printf("[warn] Failed to bootstrap site settings seed (continuing): %v", err)
 	}
 
-	// Seed default users di SEMUA environment (bukan hanya development).
+	if err := bootstrapTranslations(db); err != nil {
+		log.Printf("[warn] Failed to bootstrap Indonesian translations (continuing): %v", err)
+	}
+
+	// Seed default users hanya pada instalasi baru (tabel users kosong).
 	// Password dari env SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD (wajib di
 	// production). Akun yang sudah ada tidak ditimpa — lihat seedDevelopmentUsers.
 	if err := seedDevelopmentUsers(userRepo, roleRepo); err != nil {
@@ -688,6 +692,105 @@ func bootstrapSettings(db *gorm.DB) error {
 	return nil
 }
 
+// i18nMigratedKey marks that bootstrapTranslations already ran (keys starting
+// with "_" are hidden from /api/site and the admin Settings editor).
+const i18nMigratedKey = "_i18n_migrated"
+
+// bootstrapTranslations runs ONCE when multi-language support is introduced.
+// Existing copy was written mostly in Indonesian into the base (English)
+// columns, so it is copied into the Indonesian slots first: settings "<key>"
+// → "<key>@id", content text fields → translations["id"]. Admins can then
+// rewrite the base fields in English without losing the Indonesian text.
+// Later rows are not touched (missing translations fall back to English).
+func bootstrapTranslations(db *gorm.DB) error {
+	var marker int64
+	if err := db.Model(&models.SiteSetting{}).Where("key = ?", i18nMigratedKey).Count(&marker).Error; err != nil {
+		return err
+	}
+	if marker > 0 {
+		return nil
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		var settings []models.SiteSetting
+		if err := tx.Where("key NOT LIKE ? AND key NOT LIKE ?", "%@%", "\\_%").Find(&settings).Error; err != nil {
+			return err
+		}
+		for _, s := range settings {
+			var n int64
+			if err := tx.Model(&models.SiteSetting{}).Where("key = ?", s.Key+"@id").Count(&n).Error; err != nil {
+				return err
+			}
+			if n == 0 {
+				if err := tx.Create(&models.SiteSetting{Key: s.Key + "@id", Value: s.Value}).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		// id returns the JSON text for {"id": {...non-empty fields}}; written as
+		// a plain string so the update does not depend on GORM serializer
+		// handling in column updates.
+		id := func(fields map[string]string) string {
+			kept := map[string]string{}
+			for k, v := range fields {
+				if strings.TrimSpace(v) != "" {
+					kept[k] = v
+				}
+			}
+			raw, _ := json.Marshal(models.Translations{"id": kept})
+			return string(raw)
+		}
+		var topics []models.Topic
+		if err := tx.Find(&topics).Error; err != nil {
+			return err
+		}
+		for _, t := range topics {
+			if len(t.Translations) == 0 {
+				tr := id(map[string]string{"name": t.Name, "description": t.Description, "alt": t.Alt})
+				if err := tx.Model(&models.Topic{}).Where("id = ?", t.ID).Update("translations", tr).Error; err != nil {
+					return err
+				}
+			}
+		}
+		var initiatives []models.Initiative
+		if err := tx.Find(&initiatives).Error; err != nil {
+			return err
+		}
+		for _, it := range initiatives {
+			if len(it.Translations) == 0 {
+				tr := id(map[string]string{"title": it.Title, "tagline": it.Tagline, "alt": it.Alt})
+				if err := tx.Model(&models.Initiative{}).Where("id = ?", it.ID).Update("translations", tr).Error; err != nil {
+					return err
+				}
+			}
+		}
+		var resources []models.Resource
+		if err := tx.Find(&resources).Error; err != nil {
+			return err
+		}
+		for _, r := range resources {
+			if len(r.Translations) == 0 {
+				tr := id(map[string]string{"title": r.Title, "summary": r.Summary})
+				if err := tx.Model(&models.Resource{}).Where("id = ?", r.ID).Update("translations", tr).Error; err != nil {
+					return err
+				}
+			}
+		}
+		var regions []models.Region
+		if err := tx.Find(&regions).Error; err != nil {
+			return err
+		}
+		for _, r := range regions {
+			if len(r.Translations) == 0 {
+				if err := tx.Model(&models.Region{}).Where("id = ?", r.ID).Update("translations", id(map[string]string{"name": r.Name})).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return tx.Create(&models.SiteSetting{Key: i18nMigratedKey, Value: "true"}).Error
+	})
+}
+
 func seedDevelopmentUsers(userRepo *repository.UserRepository, roleRepo *repository.RoleRepository) error {
 	// Password seed diambil dari env SEED_ADMIN_PASSWORD / SEED_USER_PASSWORD.
 	// Fallback "admin123"/"user123" HANYA di luar production — di production
@@ -705,6 +808,14 @@ func seedDevelopmentUsers(userRepo *repository.UserRepository, roleRepo *reposit
 		{Name: "Admin User", Email: "admin@example.com", Password: os.Getenv("SEED_ADMIN_PASSWORD"), DefaultPassword: defaultAdminPass, RoleName: "admin"},
 		{Name: "Demo User", Email: "user@example.com", Password: os.Getenv("SEED_USER_PASSWORD"), DefaultPassword: defaultUserPass, RoleName: "user"},
 	}
+
+	// Akun bawaan hanya dibuat pada instalasi baru (belum ada pengguna aktif).
+	// Setelah itu akun yang dihapus admin TIDAK dibuat ulang saat restart.
+	existingUsers, err := userRepo.FindAll()
+	if err != nil {
+		return err
+	}
+	freshInstall := len(existingUsers) == 0
 
 	for _, seed := range users {
 		password := seed.Password
@@ -734,13 +845,16 @@ func seedDevelopmentUsers(userRepo *repository.UserRepository, roleRepo *reposit
 		}
 
 		if user == nil {
+			if !freshInstall {
+				continue
+			}
 			hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 			if err != nil {
 				return err
 			}
-			// Akun seed yang pernah dihapus lewat admin meninggalkan tombstone
-			// soft-delete yang tetap memblokir idx_users_email → INSERT gagal
-			// 23505 dan server crash-loop. Purge dulu seperti Register/Create.
+			// Tombstone soft-delete dengan email yang sama tetap memblokir
+			// idx_users_email → INSERT gagal 23505 dan server crash-loop.
+			// Purge dulu seperti Register/Create.
 			if _, err := userRepo.PurgeDeletedByEmail(seed.Email); err != nil {
 				return err
 			}

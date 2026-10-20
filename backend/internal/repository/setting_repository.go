@@ -38,7 +38,8 @@ func (r *SettingRepository) FindByKey(key string) (*models.SiteSetting, error) {
 	return &setting, nil
 }
 
-// UpdateValue replaces the JSON document stored under an existing key.
+// UpdateValue stores the JSON document for setting; a new row (ID 0, e.g. a
+// first "<key>@<lang>" translation) is inserted.
 func (r *SettingRepository) UpdateValue(setting *models.SiteSetting, value string) error {
 	setting.Value = value
 	return r.db.Save(setting).Error

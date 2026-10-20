@@ -43,6 +43,8 @@ import type {
   TopicDisplay,
 } from "@/lib/types"
 import { useAuth } from "@/context/auth-context"
+import { type Lang, useI18n } from "@/i18n/i18n-context"
+import InputLanguageTabs from "@/components/InputLanguageTabs"
 import { PaginationAdvanced } from "@/components/ui/pagination"
 
 type ContentTab = "topics" | "initiatives" | "resources" | "regions"
@@ -63,6 +65,26 @@ const RESOURCE_TYPES: ResourceType[] = [
 
 const TOPIC_DISPLAYS: TopicDisplay[] = ["tile", "link", "hidden"]
 
+const TAB_LABELS: Record<ContentTab, string> = {
+  topics: "Topics",
+  initiatives: "Initiatives",
+  resources: "Resources",
+  regions: "Regions",
+}
+
+const ENTITY_LABELS: Record<ContentTab, string> = {
+  topics: "topic",
+  initiatives: "initiative",
+  resources: "resource",
+  regions: "region",
+}
+
+const RESOURCE_TYPE_LABELS: Record<ResourceType, string> = {
+  insights: "Insights",
+  research: "Research",
+  technical_perspectives: "Technical Perspectives",
+}
+
 function fmtDate(input: string | null | undefined): string {
   if (!input) return ""
   try {
@@ -76,6 +98,8 @@ function fmtDate(input: string | null | undefined): string {
 
 export default function AdminContent() {
   const { hasPermission } = useAuth()
+  // Alias "tr": this file already uses `t` for loop/tab variables.
+  const { t: tr } = useI18n()
   const canView = hasPermission("content:read")
   const canWrite = hasPermission("content:write")
   const canDelete = hasPermission("content:delete")
@@ -204,9 +228,9 @@ export default function AdminContent() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Content</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{tr("Content")}</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            You don&apos;t have permission to manage content.
+            {tr("You don't have permission to manage content.")}
           </p>
         </div>
       </div>
@@ -214,10 +238,10 @@ export default function AdminContent() {
   }
 
   const tabs: { key: ContentTab; label: string; count: number }[] = [
-    { key: "topics", label: "Topics", count: topics.length },
-    { key: "initiatives", label: "Initiatives", count: initiatives.length },
-    { key: "resources", label: "Resources", count: resources.length },
-    { key: "regions", label: "Regions", count: regions.length },
+    { key: "topics", label: tr(TAB_LABELS.topics), count: topics.length },
+    { key: "initiatives", label: tr(TAB_LABELS.initiatives), count: initiatives.length },
+    { key: "resources", label: tr(TAB_LABELS.resources), count: resources.length },
+    { key: "regions", label: tr(TAB_LABELS.regions), count: regions.length },
   ]
 
   // ─── Pagination tabel ─────────────────────────────────────────────────
@@ -232,16 +256,15 @@ export default function AdminContent() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Content</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{tr("Content")}</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Manage the topics, initiatives, resources and regions shown on the
-            public website.
+            {tr("Manage the topics, initiatives, resources and regions shown on the public website.")}
           </p>
         </div>
         {canWrite && (
           <Button onClick={() => setForm({ tab, mode: "create", item: null })}>
             <Plus className="mr-2 h-4 w-4" />
-            New {tab.slice(0, -1)}
+            {tr("New {entity}", { entity: tr(ENTITY_LABELS[tab]) })}
           </Button>
         )}
       </div>
@@ -270,20 +293,19 @@ export default function AdminContent() {
 
       {error && (
         <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
+          {tr(error)}
         </div>
       )}
 
       <Card>
         <CardHeader className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="text-base capitalize">{tab}</CardTitle>
+            <CardTitle className="text-base">{tr(TAB_LABELS[tab])}</CardTitle>
             <CardDescription>
-              {tab === "topics" && "Focus areas shown on the landing page (tile / link / hidden)."}
-              {tab === "initiatives" && "Programs and coalitions."}
-              {tab === "resources" &&
-                "Articles: insights, research, technical perspectives."}
-              {tab === "regions" && "Regional offices."}
+              {tab === "topics" && tr("Focus areas shown on the landing page (tile / link / hidden).")}
+              {tab === "initiatives" && tr("Programs and coalitions.")}
+              {tab === "resources" && tr("Articles: insights, research, technical perspectives.")}
+              {tab === "regions" && tr("Work regions.")}
             </CardDescription>
           </div>
           <div className="relative w-full shrink-0 sm:w-56">
@@ -294,7 +316,7 @@ export default function AdminContent() {
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              placeholder="Search…"
+              placeholder={tr("Search…")}
               className="pl-8"
             />
           </div>
@@ -306,7 +328,7 @@ export default function AdminContent() {
             </div>
           ) : current.length === 0 ? (
             <p className="text-sm text-muted-foreground py-8 text-center">
-              No {tab} found.
+              {tr("No {items} found.", { items: tr(TAB_LABELS[tab]).toLowerCase() })}
             </p>
           ) : (
             <>
@@ -336,7 +358,7 @@ export default function AdminContent() {
                     setPage(Math.min(safePage, newPageCount))
                   }
                 }}
-                itemLabel="items"
+                itemLabel={tr("items")}
               />
             </>
           )}
@@ -345,7 +367,7 @@ export default function AdminContent() {
 
       {!canWrite && (
         <p className="text-xs text-muted-foreground">
-          You can view content but cannot create or edit it.
+          {tr("You can view content but cannot create or edit it.")}
         </p>
       )}
 
@@ -362,10 +384,10 @@ export default function AdminContent() {
 
       <ConfirmDialog
         open={!!confirm}
-        title={`Delete ${confirm?.tab.slice(0, -1) ?? "item"}`}
+        title={tr("Delete {entity}", { entity: tr(confirm ? ENTITY_LABELS[confirm.tab] : "item") })}
         description={
           <>
-            Are you sure you want to delete{" "}
+            {tr("Are you sure you want to delete")}{" "}
             <span className="font-medium">
               {confirm?.tab === "resources"
                 ? (confirm?.item as Resource | null)?.title
@@ -374,10 +396,10 @@ export default function AdminContent() {
                   (confirm?.item as { name?: string; title?: string } | null)
                     ?.title}
             </span>
-            ? This cannot be undone.
+            ? {tr("This cannot be undone.")}
           </>
         }
-        confirmLabel="Delete"
+        confirmLabel={tr("Delete")}
         destructive
         onClose={(ok) => {
           if (ok) void handleDelete()
@@ -405,23 +427,24 @@ function ContentTable({
   onEdit: (item: AnyItem) => void
   onDelete: (item: AnyItem) => void
 }) {
+  const { t } = useI18n()
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Name</TableHead>
-          {tab === "topics" && <TableHead>Slug</TableHead>}
-          {tab === "topics" && <TableHead>Display</TableHead>}
-          {tab === "topics" && <TableHead>Color</TableHead>}
-          {tab === "initiatives" && <TableHead>Slug</TableHead>}
-          {tab === "initiatives" && <TableHead>Part of</TableHead>}
-          {tab === "resources" && <TableHead>Type</TableHead>}
-          {tab === "resources" && <TableHead>Journal / Citations</TableHead>}
-          {tab === "resources" && <TableHead>Topic</TableHead>}
-          {tab === "resources" && <TableHead>Featured</TableHead>}
-          {tab === "regions" && <TableHead>Slug</TableHead>}
+          <TableHead>{t("Name")}</TableHead>
+          {tab === "topics" && <TableHead>{t("Slug")}</TableHead>}
+          {tab === "topics" && <TableHead>{t("Display")}</TableHead>}
+          {tab === "topics" && <TableHead>{t("Color")}</TableHead>}
+          {tab === "initiatives" && <TableHead>{t("Slug")}</TableHead>}
+          {tab === "initiatives" && <TableHead>{t("Part of")}</TableHead>}
+          {tab === "resources" && <TableHead>{t("Type")}</TableHead>}
+          {tab === "resources" && <TableHead>{t("Journal / Citations")}</TableHead>}
+          {tab === "resources" && <TableHead>{t("Topic")}</TableHead>}
+          {tab === "resources" && <TableHead>{t("Featured")}</TableHead>}
+          {tab === "regions" && <TableHead>{t("Slug")}</TableHead>}
           {(canWrite || canDelete) && (
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead className="text-right">{t("Actions")}</TableHead>
           )}
         </TableRow>
       </TableHeader>
@@ -437,7 +460,7 @@ function ContentTable({
                   {item.slug}
                 </TableCell>
                 <TableCell>
-                  <Badge variant="secondary">{(item as Topic).display}</Badge>
+                  <Badge variant="secondary">{t((item as Topic).display)}</Badge>
                 </TableCell>
                 <TableCell>
                   <span
@@ -461,13 +484,13 @@ function ContentTable({
               <>
                 <TableCell>
                   <Badge variant="secondary">
-                    {(item as Resource).resource_type}
+                    {t(RESOURCE_TYPE_LABELS[(item as Resource).resource_type] ?? (item as Resource).resource_type)}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {((item as Resource).journal || "—") +
                     ((item as Resource).citations > 0
-                      ? ` · Dirujuk ${(item as Resource).citations} kali`
+                      ? ` · ${t("Cited by {count}", { count: (item as Resource).citations })}`
                       : "")}
                 </TableCell>
                 <TableCell className="text-muted-foreground">
@@ -475,7 +498,7 @@ function ContentTable({
                 </TableCell>
                 <TableCell>
                   {(item as Resource).featured ? (
-                    <Badge>Featured</Badge>
+                    <Badge>{t("Featured")}</Badge>
                   ) : (
                     <span className="text-muted-foreground text-sm">—</span>
                   )}
@@ -495,7 +518,7 @@ function ContentTable({
                       variant="ghost"
                       size="icon"
                       onClick={() => onEdit(item)}
-                      aria-label="Edit"
+                      aria-label={t("Edit")}
                     >
                       <Edit2 className="h-4 w-4" />
                     </Button>
@@ -506,7 +529,7 @@ function ContentTable({
                       size="icon"
                       className="text-destructive hover:text-destructive"
                       onClick={() => onDelete(item)}
-                      aria-label="Delete"
+                      aria-label={t("Delete")}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -542,9 +565,17 @@ function ContentFormModal({
   // already carries its target `item`. Deriving the initial form state from
   // `item` with lazy useState initializers removes the reset-on-open effect
   // (react-hooks/set-state-in-effect) without changing behaviour.
+  const { t: tr } = useI18n()
   const t = (item ?? {}) as Partial<Topic>
   const i = (item ?? {}) as Partial<Initiative>
   const r = (item ?? {}) as Partial<Resource>
+
+  // Input language: English edits the base fields; Indonesian edits
+  // translations.id (blank = falls back to English on the public site).
+  const [inputLang, setInputLang] = useState<Lang>("en")
+  const [idText, setIdText] = useState<Record<string, string>>(
+    () => ({ ...(item?.translations?.id ?? {}) }),
+  )
 
   const [name, setName] = useState(t.name ?? "")
   const [title, setTitle] = useState(i.title ?? "")
@@ -580,7 +611,20 @@ function ContentFormModal({
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const entityLabel = tab.slice(0, -1)
+  const entityLabel = tr(ENTITY_LABELS[tab])
+
+  // Binds a translatable text field to the base value (English) or to the
+  // Indonesian translation, depending on the selected input language.
+  const tx = (key: string, base: string, setBase: (v: string) => void) =>
+    inputLang === "en"
+      ? { value: base, onChange: (v: string) => setBase(v), placeholder: undefined as string | undefined }
+      : {
+          value: idText[key] ?? "",
+          onChange: (v: string) => setIdText((prev) => ({ ...prev, [key]: v })),
+          placeholder: base || undefined,
+        }
+  const langTag = inputLang === "id" ? " (ID)" : ""
+  const translations = { id: idText }
 
   const handleSave = async () => {
     setFormError(null)
@@ -598,6 +642,7 @@ function ContentFormModal({
             alt,
             display,
             sort_order: Number(sortOrder) || 0,
+            translations,
           }
           if (mode === "create") await topicsApi.create(payload)
           else if (item) await topicsApi.update(item.id, payload)
@@ -612,6 +657,7 @@ function ContentFormModal({
             image,
             alt,
             topic_id: topicID ? Number(topicID) : 0,
+            translations,
           }
           if (mode === "create") await initiativesApi.create(payload)
           else if (item) await initiativesApi.update(item.id, payload)
@@ -636,13 +682,14 @@ function ContentFormModal({
             citations: Number(citations) || 0,
             versions_count: Number(versionsCount) || 0,
             topic_id: topicID ? Number(topicID) : 0,
+            translations,
           }
           if (mode === "create") await resourcesApi.create(payload)
           else if (item) await resourcesApi.update(item.id, payload)
           break
         }
         case "regions": {
-          const payload = { name: name.trim(), slug: finalSlug ?? undefined }
+          const payload = { name: name.trim(), slug: finalSlug ?? undefined, translations }
           if (mode === "create") await regionsApi.create(payload)
           else if (item) await regionsApi.update(item.id, payload)
           break
@@ -655,7 +702,7 @@ function ContentFormModal({
           ? `${e.message} (HTTP ${e.status})`
           : e instanceof Error
           ? e.message
-          : "Save failed",
+          : tr("Save failed"),
       )
     } finally {
       setSaving(false)
@@ -669,27 +716,27 @@ function ContentFormModal({
     <ModalShell
       open
       onClose={onClose}
-      title={`${mode === "create" ? "Create" : "Edit"} ${entityLabel}`}
+      title={mode === "create" ? tr("Create {entity}", { entity: entityLabel }) : tr("Edit {entity}", { entity: entityLabel })}
       description={
         mode === "create"
-          ? `Add a new ${entityLabel}. Leave the slug blank to auto-generate it.`
-          : `Update ${entityLabel} details.`
+          ? tr("Add a new {entity}. Leave the slug blank to auto-generate it.", { entity: entityLabel })
+          : tr("Update {entity} details.", { entity: entityLabel })
       }
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={handleSave} disabled={saving}>
             {saving ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving...
+                {tr("Saving...")}
               </>
             ) : mode === "create" ? (
-              "Create"
+              tr("Create")
             ) : (
-              "Save"
+              tr("Save")
             )}
           </Button>
         </>
@@ -697,39 +744,48 @@ function ContentFormModal({
     >
       {formError && (
         <div className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
+          {tr(formError)}
         </div>
       )}
+
+      <div className="space-y-1">
+        <InputLanguageTabs value={inputLang} onChange={setInputLang} />
+        {inputLang === "id" && (
+          <p className="text-xs text-muted-foreground">
+            {tr("Fields marked (ID) are saved as the Indonesian translation; leave blank to show the English text. Other fields are shared by both languages.")}
+          </p>
+        )}
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         {tab === "topics" || tab === "regions" ? (
           <div className="space-y-2">
-            <Label htmlFor="content-name">Name</Label>
+            <Label htmlFor="content-name">{tr("Name")}{langTag}</Label>
             <Input
               id="content-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={tab === "topics" ? "Cities" : "Africa"}
+              value={tx("name", name, setName).value}
+              onChange={(e) => tx("name", name, setName).onChange(e.target.value)}
+              placeholder={tx("name", name, setName).placeholder ?? (tab === "topics" ? "Cities" : "Central Java")}
             />
           </div>
         ) : (
           <div className="space-y-2">
             <Label htmlFor="content-title">
-              {tab === "resources" ? "Title" : "Title"}
+              {tr("Title")}{langTag}
             </Label>
             <Input
               id="content-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Global Nature Watch"
+              value={tx("title", title, setTitle).value}
+              onChange={(e) => tx("title", title, setTitle).onChange(e.target.value)}
+              placeholder={tx("title", title, setTitle).placeholder ?? "Pantau Bareng JIIPE"}
             />
           </div>
         )}
 
         <div className="space-y-2">
           <Label htmlFor="content-slug">
-            Slug{" "}
-            <span className="text-muted-foreground font-normal">(optional)</span>
+            {tr("Slug")}{" "}
+            <span className="text-muted-foreground font-normal">{tr("(optional)")}</span>
           </Label>
           <Input
             id="content-slug"
@@ -743,26 +799,26 @@ function ContentFormModal({
       {tab === "topics" && (
         <>
           <div className="space-y-2">
-            <Label htmlFor="content-desc">Description</Label>
+            <Label htmlFor="content-desc">{tr("Description")}{langTag}</Label>
             <Input
               id="content-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short focus-area description"
+              value={tx("description", description, setDescription).value}
+              onChange={(e) => tx("description", description, setDescription).onChange(e.target.value)}
+              placeholder={tx("description", description, setDescription).placeholder ?? tr("Short focus-area description")}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="content-alt">Image alt text</Label>
+            <Label htmlFor="content-alt">{tr("Image alt text")}{langTag}</Label>
             <Input
               id="content-alt"
-              value={alt}
-              onChange={(e) => setAlt(e.target.value)}
-              placeholder="Accessibility description of the tile image"
+              value={tx("alt", alt, setAlt).value}
+              onChange={(e) => tx("alt", alt, setAlt).onChange(e.target.value)}
+              placeholder={tx("alt", alt, setAlt).placeholder ?? tr("Accessibility description of the tile image")}
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="content-color">Color</Label>
+              <Label htmlFor="content-color">{tr("Color")}</Label>
               <Input
                 id="content-color"
                 type="color"
@@ -771,7 +827,7 @@ function ContentFormModal({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="content-order">Sort order</Label>
+              <Label htmlFor="content-order">{tr("Sort order")}</Label>
               <Input
                 id="content-order"
                 type="number"
@@ -782,12 +838,12 @@ function ContentFormModal({
           </div>
           <ImageField
             id="content-image"
-            label="Image"
+            label={tr("Image")}
             value={image}
             onChange={setImage}
           />
           <div className="space-y-2">
-            <Label htmlFor="content-display">Display</Label>
+            <Label htmlFor="content-display">{tr("Display")}</Label>
             <select
               id="content-display"
               value={display}
@@ -796,13 +852,12 @@ function ContentFormModal({
             >
               {TOPIC_DISPLAYS.map((d) => (
                 <option key={d} value={d}>
-                  {d}
+                  {tr(d)}
                 </option>
               ))}
             </select>
             <p className="text-xs text-muted-foreground">
-              tile = image card on the landing grid, link = Other Topics row,
-              hidden = reference/tag only.
+              {tr("tile = image card on the landing grid, link = Other Topics row, hidden = reference/tag only.")}
             </p>
           </div>
         </>
@@ -811,51 +866,54 @@ function ContentFormModal({
       {tab === "initiatives" && (
         <>
           <div className="space-y-2">
-            <Label htmlFor="content-tagline">Tagline</Label>
+            <Label htmlFor="content-tagline">{tr("Tagline")}{langTag}</Label>
             <textarea
               id="content-tagline"
-              value={tagline}
-              onChange={(e) => setTagline(e.target.value)}
-              placeholder="One-line program summary"
+              value={tx("tagline", tagline, setTagline).value}
+              onChange={(e) => tx("tagline", tagline, setTagline).onChange(e.target.value)}
+              placeholder={tx("tagline", tagline, setTagline).placeholder ?? tr("One-line program summary")}
               rows={4}
               className="flex w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="content-url">URL</Label>
+            <Label htmlFor="content-url">{tr("Platform URL")}</Label>
             <Input
               id="content-url"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              placeholder="/initiatives/global-nature-watch"
+              placeholder="https://…"
             />
+            <p className="text-xs text-muted-foreground">
+              {tr("An external address (https://…) shows the “Launch Platform” button on the landing page.")}
+            </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <ImageField
               id="content-init-image"
-              label="Image"
+              label={tr("Image")}
               value={image}
               onChange={setImage}
             />
             <div className="space-y-2">
-              <Label htmlFor="content-init-alt">Image alt text</Label>
+              <Label htmlFor="content-init-alt">{tr("Image alt text")}{langTag}</Label>
               <Input
                 id="content-init-alt"
-                value={alt}
-                onChange={(e) => setAlt(e.target.value)}
-                placeholder="Description of the project image"
+                value={tx("alt", alt, setAlt).value}
+                onChange={(e) => tx("alt", alt, setAlt).onChange(e.target.value)}
+                placeholder={tx("alt", alt, setAlt).placeholder ?? tr("Description of the project image")}
               />
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="content-init-topic">Part of (topic)</Label>
+            <Label htmlFor="content-init-topic">{tr("Part of (topic)")}</Label>
             <select
               id="content-init-topic"
               value={topicID}
               onChange={(e) => setTopicID(e.target.value)}
               className="flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
-              <option value="">— none —</option>
+              <option value="">— {tr("none")} —</option>
               {topics.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -870,29 +928,29 @@ function ContentFormModal({
         <>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="content-type">Resource type</Label>
+              <Label htmlFor="content-type">{tr("Resource type")}</Label>
               <select
                 id="content-type"
                 value={resourceType}
                 onChange={(e) => setResourceType(e.target.value as ResourceType)}
                 className="flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
-                {RESOURCE_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                {RESOURCE_TYPES.map((rt) => (
+                  <option key={rt} value={rt}>
+                    {tr(RESOURCE_TYPE_LABELS[rt])}
                   </option>
                 ))}
               </select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="content-topic">Topic</Label>
+              <Label htmlFor="content-topic">{tr("Topic")}</Label>
               <select
                 id="content-topic"
                 value={topicID}
                 onChange={(e) => setTopicID(e.target.value)}
                 className="flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
-                <option value="">— none —</option>
+                <option value="">— {tr("none")} —</option>
                 {topics.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
@@ -902,16 +960,16 @@ function ContentFormModal({
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="content-summary">Summary</Label>
+            <Label htmlFor="content-summary">{tr("Summary")}{langTag}</Label>
             <Input
               id="content-summary"
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              placeholder="Short excerpt"
+              value={tx("summary", summary, setSummary).value}
+              onChange={(e) => tx("summary", summary, setSummary).onChange(e.target.value)}
+              placeholder={tx("summary", summary, setSummary).placeholder ?? tr("Short excerpt")}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="content-authors">Authors</Label>
+            <Label htmlFor="content-authors">{tr("Authors")}</Label>
             <Input
               id="content-authors"
               value={authors}
@@ -919,12 +977,12 @@ function ContentFormModal({
               placeholder="N Suprapto, S Sukarmin, N Wakhidah"
             />
             <p className="text-xs text-muted-foreground">
-              Pisahkan antar penulis dengan koma (ditampilkan di halaman /research).
+              {tr("Separate authors with commas (shown on the /research page).")}
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="content-journal">Journal / Publisher</Label>
+              <Label htmlFor="content-journal">{tr("Journal / Publisher")}</Label>
               <Input
                 id="content-journal"
                 value={journal}
@@ -943,7 +1001,7 @@ function ContentFormModal({
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="content-source-url">Article URL</Label>
+            <Label htmlFor="content-source-url">{tr("Article URL")}</Label>
             <Input
               id="content-source-url"
               value={sourceUrl}
@@ -953,7 +1011,7 @@ function ContentFormModal({
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-2">
-              <Label htmlFor="content-citations">Citations</Label>
+              <Label htmlFor="content-citations">{tr("Citations")}</Label>
               <Input
                 id="content-citations"
                 type="number"
@@ -964,7 +1022,7 @@ function ContentFormModal({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="content-versions">Versions</Label>
+              <Label htmlFor="content-versions">{tr("Versions")}</Label>
               <Input
                 id="content-versions"
                 type="number"
@@ -975,7 +1033,7 @@ function ContentFormModal({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="content-date">Published date</Label>
+              <Label htmlFor="content-date">{tr("Published date")}</Label>
               <Input
                 id="content-date"
                 type="date"
@@ -992,7 +1050,7 @@ function ContentFormModal({
                 onChange={(e) => setFeatured(e.target.checked)}
                 className="h-4 w-4 rounded border"
               />
-              Featured resource
+              {tr("Featured resource")}
             </label>
           </div>
         </>
@@ -1000,8 +1058,8 @@ function ContentFormModal({
 
       <p className="text-xs text-muted-foreground">
         {primary.trim()
-          ? `This will be saved as "${primary.trim()}".`
-          : "Please fill in the required field."}
+          ? tr("This will be saved as “{name}”.", { name: primary.trim() })
+          : tr("Please fill in the required field (in English).")}
       </p>
     </ModalShell>
   )

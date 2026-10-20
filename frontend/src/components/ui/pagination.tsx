@@ -1,6 +1,7 @@
 "use client"
 
 import { ChevronLeft, ChevronRight } from "lucide-react"
+import { useI18n } from "@/i18n/i18n-context"
 
 export interface PaginationProps {
   currentPage: number
@@ -17,6 +18,7 @@ export function Pagination({
   className,
   showFirstLast = false,
 }: PaginationProps) {
+  const { t } = useI18n()
   if (totalPages <= 1) return null
 
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1)
@@ -24,7 +26,7 @@ export function Pagination({
   return (
     <nav
       className={`flex items-center justify-center gap-2 py-4 text-sm ${className ?? ""}`}
-      aria-label="Penomoran halaman"
+      aria-label={t("Pagination")}
     >
       {showFirstLast && (
         <button
@@ -33,7 +35,7 @@ export function Pagination({
           disabled={currentPage <= 1}
           className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
         >
-          <span className="sr-only">Halaman pertama</span>
+          <span className="sr-only">{t("First page")}</span>
           ≪
         </button>
       )}
@@ -44,7 +46,7 @@ export function Pagination({
         className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
       >
         <ChevronLeft className="h-4 w-4" />
-        <span className="sr-only">Halaman sebelumnya</span>
+        <span className="sr-only">{t("Previous page")}</span>
       </button>
       {pages.map((p) => (
         <button
@@ -68,7 +70,7 @@ export function Pagination({
         className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
       >
         <ChevronRight className="h-4 w-4" />
-        <span className="sr-only">Halaman berikutnya</span>
+        <span className="sr-only">{t("Next page")}</span>
       </button>
       {showFirstLast && (
         <button
@@ -77,7 +79,7 @@ export function Pagination({
           disabled={currentPage >= totalPages}
           className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
         >
-          <span className="sr-only">Halaman terakhir</span>
+          <span className="sr-only">{t("Last page")}</span>
           ≫
         </button>
       )}
@@ -100,6 +102,7 @@ export function PaginationInfo({
   itemsPerPage,
   className,
 }: PaginationInfoProps) {
+  const { t } = useI18n()
   if (totalPages <= 1) return null
 
   const startItem = (currentPage - 1) * itemsPerPage + 1
@@ -107,7 +110,7 @@ export function PaginationInfo({
 
   return (
     <p className={`text-sm text-[#70757a] ${className ?? ""}`}>
-      Menampilkan {startItem} - {endItem} dari {totalItems} item
+      {t("Showing {start} - {end} of {total} items", { start: startItem, end: endItem, total: totalItems })}
     </p>
   )
 }
@@ -127,9 +130,10 @@ export function PaginationAdvanced({
   total,
   pageSize,
   onPageChange,
-  itemLabel = "items",
+  itemLabel,
   className,
 }: PaginationAdvancedProps) {
+  const { t } = useI18n()
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   const safePage = Math.min(page, totalPages)
 
@@ -147,7 +151,12 @@ export function PaginationAdvanced({
       <div className="flex items-center gap-4">
         {total > 0 && (
           <span className="text-sm text-muted-foreground">
-            Menampilkan {startItem} - {endItem} dari {total} {itemLabel}
+            {t("Showing {start} - {end} of {total} {label}", {
+              start: startItem,
+              end: endItem,
+              total,
+              label: itemLabel ?? t("items"),
+            })}
           </span>
         )}
         {pageSizes.length > 1 && (
@@ -166,7 +175,7 @@ export function PaginationAdvanced({
           >
             {pageSizes.map((size) => (
               <option key={size} value={size}>
-                {size} per page
+                {t("{size} per page", { size })}
               </option>
             ))}
           </select>

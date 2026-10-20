@@ -17,6 +17,8 @@ import logocki from "@/assets/ckigroup.svg"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import ChangePasswordModal from "./ChangePasswordModal"
+import LanguageSwitcher from "./LanguageSwitcher"
+import { useI18n } from "@/i18n/i18n-context"
 
 interface NavItem {
   icon: typeof LayoutDashboard
@@ -39,6 +41,7 @@ const navItems: NavItem[] = [
 export default function AdminSidebar() {
   const { pathname } = useLocation()
   const { logout, user, hasPermission } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [collapsed, setCollapsed] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
@@ -87,10 +90,10 @@ export default function AdminSidebar() {
                   : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 collapsed && "justify-center px-2"
               )}
-              title={collapsed ? item.label : undefined}
+              title={collapsed ? t(item.label) : undefined}
             >
               <item.icon className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>{item.label}</span>}
+              {!collapsed && <span>{t(item.label)}</span>}
             </Link>
           )
         })}
@@ -104,12 +107,22 @@ export default function AdminSidebar() {
             <p className="text-sm font-medium truncate">{user.name}</p>
             <p className="text-xs text-muted-foreground truncate">
               {!user.roles || user.roles.length === 0
-                ? "no role"
+                ? t("no role")
                 : user.roles.map((r) => r.name).join(", ")}
             </p>
             <p className="text-[10px] text-muted-foreground/70 mt-0.5">
-              {(user.roles ?? []).reduce((sum, r) => sum + (r.permissions?.length ?? 0), 0)} permissions
+              {t("{count} permissions", {
+                count: (user.roles ?? []).reduce((sum, r) => sum + (r.permissions?.length ?? 0), 0),
+              })}
             </p>
+          </div>
+        )}
+
+        {/* Bahasa antarmuka admin (juga dipakai halaman publik). */}
+        {!collapsed && (
+          <div className="flex items-center justify-between px-3">
+            <span className="text-xs text-muted-foreground">{t("Language")}</span>
+            <LanguageSwitcher />
           </div>
         )}
 
@@ -136,7 +149,7 @@ export default function AdminSidebar() {
           onClick={() => setShowChangePassword(true)}
         >
           <KeyRound className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="ml-3">Change password</span>}
+          {!collapsed && <span className="ml-3">{t("Change password")}</span>}
         </Button>
 
         {/* Logout */}
@@ -149,7 +162,7 @@ export default function AdminSidebar() {
           onClick={handleLogout}
         >
           <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span className="ml-3">Logout</span>}
+          {!collapsed && <span className="ml-3">{t("Logout")}</span>}
         </Button>
       </div>
 

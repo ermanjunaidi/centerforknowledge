@@ -16,6 +16,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog"
 import { ApiError, rolesApi } from "@/lib/api"
 import type { Permission, Role } from "@/lib/types"
 import { PaginationAdvanced } from "@/components/ui/pagination"
+import { useI18n } from "@/i18n/i18n-context"
 
 interface RolesTableProps {
   roles: Role[]
@@ -32,6 +33,7 @@ export function RolesTable({
   canWrite,
   onChanged,
 }: RolesTableProps) {
+  const { t } = useI18n()
   const [editing, setEditing] = useState<Role | null>(null)
   const [creating, setCreating] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<Role | null>(null)
@@ -85,7 +87,7 @@ export function RolesTable({
         <div className="flex justify-end">
           <Button onClick={() => setCreating(true)} className="gap-2">
             <PlusCircle className="h-4 w-4" />
-            New role
+            {t("New role")}
           </Button>
         </div>
       )}
@@ -94,9 +96,9 @@ export function RolesTable({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Role</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead>Permissions</TableHead>
+              <TableHead>{t("Role")}</TableHead>
+              <TableHead>{t("Description")}</TableHead>
+              <TableHead className="min-w-64">{t("Permissions")}</TableHead>
               <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
@@ -104,13 +106,13 @@ export function RolesTable({
             {loading ? (
               <TableRow>
                 <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  Loading…
+                  {t("Loading…")}
                 </TableCell>
               </TableRow>
             ) : paged.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={4} className="h-24 text-center text-muted-foreground">
-                  No roles yet.
+                  {t("No roles yet.")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -123,9 +125,9 @@ export function RolesTable({
                     </div>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-sm">
-                    {role.description || (
+                    {(role.description && t(role.description)) || (
                       <span className="italic text-muted-foreground/60">
-                        no description
+                        {t("no description")}
                       </span>
                     )}
                   </TableCell>
@@ -133,7 +135,7 @@ export function RolesTable({
                     <div className="flex flex-wrap gap-1">
                       {role.permissions.length === 0 ? (
                         <span className="text-xs text-muted-foreground">
-                          none
+                          {t("none")}
                         </span>
                       ) : (
                         role.permissions.slice(0, 5).map((p) => (
@@ -159,7 +161,7 @@ export function RolesTable({
                         <Button
                           variant="ghost"
                           size="icon-xs"
-                          title="Edit"
+                          title={t("Edit")}
                           onClick={() => setEditing(role)}
                         >
                           <Edit2 className="h-3.5 w-3.5" />
@@ -168,7 +170,7 @@ export function RolesTable({
                           variant="ghost"
                           size="icon-xs"
                           className="hover:text-destructive"
-                          title="Delete"
+                          title={t("Delete")}
                           onClick={() => setPendingDelete(role)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -189,7 +191,7 @@ export function RolesTable({
         pageSize={pageSize}
         onPageChange={handlePageChange}
         loading={loading}
-        itemLabel="roles"
+        itemLabel={t("roles")}
       />
 
       <RoleModal
@@ -215,15 +217,15 @@ export function RolesTable({
       />
       <ConfirmDialog
         open={pendingDelete !== null}
-        title="Delete role"
+        title={t("Delete role")}
         description={
           <>
-            Are you sure you want to delete the role{" "}
-            <strong>{pendingDelete?.name}</strong>? Roles currently assigned to
-            users cannot be removed — clear assignments first.
+            {t("Are you sure you want to delete the role")}{" "}
+            <strong>{pendingDelete?.name}</strong>?{" "}
+            {t("Roles currently assigned to users cannot be removed — clear assignments first.")}
           </>
         }
-        confirmLabel="Delete"
+        confirmLabel={t("Delete")}
         destructive
         onClose={(confirmed) => {
           if (confirmed && pendingDelete) void handleDelete(pendingDelete)
@@ -231,13 +233,13 @@ export function RolesTable({
       />
       {deleteError && (
         <div className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {deleteError}
+          {t(deleteError)}
           <button
             type="button"
             className="ml-2 underline"
             onClick={() => setDeleteError(null)}
           >
-            dismiss
+            {t("dismiss")}
           </button>
         </div>
       )}

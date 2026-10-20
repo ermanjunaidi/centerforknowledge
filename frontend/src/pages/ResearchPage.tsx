@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { BookOpen, ChevronLeft, ChevronRight, Loader2, MailPlus, Star, Quote, ExternalLink } from "lucide-react"
 import { ApiError, siteApi } from "@/lib/api"
+import LanguageSwitcher from "@/components/LanguageSwitcher"
+import { useI18n } from "@/i18n/i18n-context"
 import type { Resource } from "@/lib/types"
 
 // Halaman "Research" bergaya hasil penelusuran Google Scholar (sesuai mockup).
@@ -50,9 +52,19 @@ function SidebarHeading({ children }: { children: React.ReactNode }) {
 }
 
 export default function ResearchPage() {
+  const { lang, locale, t } = useI18n()
   const [rows, setRows] = useState<ScholarRow[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [query, setQuery] = useState("")
+  // ?q= dari form search landing mengisi kotak pencarian; ikut berubah bila
+  // URL berganti saat halaman sudah terbuka.
+  const [searchParams] = useSearchParams()
+  const urlQuery = searchParams.get("q") ?? ""
+  const [query, setQuery] = useState(urlQuery)
+  const [lastUrlQuery, setLastUrlQuery] = useState(urlQuery)
+  if (urlQuery !== lastUrlQuery) {
+    setLastUrlQuery(urlQuery)
+    setQuery(urlQuery)
+  }
   const [dateFilter, setDateFilter] = useState<DateFilter>("all")
   const [sortMode, setSortMode] = useState<SortMode>("relevansi")
   const [includeCitations, setIncludeCitations] = useState(true)
@@ -62,7 +74,7 @@ export default function ResearchPage() {
     let cancelled = false
     ;(async () => {
       try {
-        const bundle = await siteApi.get()
+        const bundle = await siteApi.get(lang)
         if (cancelled) return
         setRows(
           bundle.resources
@@ -76,15 +88,15 @@ export default function ResearchPage() {
         setRows([])
         setLoadError(
           e instanceof ApiError
-            ? `Gagal memuat artikel dari server. (${e.message})`
-            : "Server tidak dapat dihubungi — artikel tidak dapat dimuat.",
+            ? t("Failed to load articles from the server. ({message})", { message: e.message })
+            : t("The server could not be reached — articles could not be loaded."),
         )
       }
     })()
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [lang, t])
 
   const filtered = useMemo(() => {
     if (!rows) return []
@@ -140,12 +152,12 @@ export default function ResearchPage() {
           <Link
             to="/"
             className="flex items-center gap-2 shrink-0"
-            title="Kembali ke beranda"
+            title={t("Back to home")}
           >
             <BookOpen className="h-6 w-6 rounded-full bg-[#1a73e8]/10 p-1 text-[#1a73e8]" />
-            <span className="text-xl text-[#5f6368]">Artikel</span>
+            <span className="text-xl text-[#5f6368]">{t("Articles")}</span>
           </Link>
-          <div className="relative min-w-0 flex-1 sm:max-w-xl">
+          <div className="relative order-last min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1 sm:max-w-xl">
             <input
               type="search"
               value={query}
@@ -153,13 +165,14 @@ export default function ResearchPage() {
                 setQuery(e.target.value)
                 setPage(1)
               }}
-              placeholder="Cari artikel research…"
+              placeholder={t("Search research articles…")}
               className="w-full rounded-full border border-[#dfe1e5] bg-white px-5 py-2.5 text-sm shadow-none outline-none transition focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8]/30"
             />
           </div>
           <span className="hidden text-sm text-[#70757a] sm:inline">
-            Sekitar {filtered.length} hasil (0,09 dtk)
+            {t("About {count} results", { count: filtered.length })}
           </span>
+          <LanguageSwitcher className="ml-auto" />
         </div>
       </header>
 
@@ -175,13 +188,13 @@ export default function ResearchPage() {
         <aside className="hidden w-56 shrink-0 text-sm md:block">
           <div className="space-y-1.5">
             <SidebarHeading>
-              <span className="text-[#d93025]">Kapan saja</span>
+              <span className="text-[#d93025]">{t("Any time")}</span>
             </SidebarHeading>
             {(
               [
-                [2026, "Sejak 2026"],
-                [2025, "Sejak 2025"],
-                [2022, "Sejak 2022"],
+                [2026, t("Since {year}", { year: 2026 })],
+                [2025, t("Since {year}", { year: 2025 })],
+                [2022, t("Since {year}", { year: 2022 })],
               ] as [DateFilter, string][]
             ).map(([value, label]) => (
               <SidebarHeading key={label}>
@@ -199,14 +212,14 @@ export default function ResearchPage() {
                 </button>
               </SidebarHeading>
             ))}
-            <SidebarHeading>Rentang khusus…</SidebarHeading>
+            <SidebarHeading>{t("Custom range…")}</SidebarHeading>
           </div>
 
           <hr className="my-4 border-[#ebebeb]" />
 
           <div className="space-y-1.5">
             <SidebarHeading>
-              {"Urutkan menurut "}
+              {t("Sort by") + " "}
               <button
                 type="button"
                 onClick={() => setSortMode("relevansi")}
@@ -214,11 +227,11 @@ export default function ResearchPage() {
                   sortMode === "relevansi" ? "text-[#d93025]" : ""
                 }`}
               >
-                relevansi
+                {t("relevance")}
               </button>
             </SidebarHeading>
             <SidebarHeading>
-              {"Urutkan menurut "}
+              {t("Sort by") + " "}
               <button
                 type="button"
                 onClick={() => setSortMode("tanggal")}
@@ -226,7 +239,7 @@ export default function ResearchPage() {
                   sortMode === "tanggal" ? "text-[#d93025]" : ""
                 }`}
               >
-                tanggal
+                {t("date")}
               </button>
             </SidebarHeading>
           </div>
@@ -235,16 +248,16 @@ export default function ResearchPage() {
 
           <div className="space-y-1.5">
             <SidebarHeading>
-              <span className="text-[#d93025]">Semua jenis</span>
+              <span className="text-[#d93025]">{t("Any type")}</span>
             </SidebarHeading>
-            <SidebarHeading>Artikel kajian</SidebarHeading>
+            <SidebarHeading>{t("Review articles")}</SidebarHeading>
           </div>
 
           <hr className="my-4 border-[#ebebeb]" />
 
           <label className="flex items-center gap-2 text-[#5f6368]">
             <input type="checkbox" className="h-4 w-4 rounded-sm border-[#dfe1e5]" />
-            sertakan paten
+            {t("include patents")}
           </label>
           <label className="mt-2 flex items-center gap-2 text-[#5f6368]">
             <input
@@ -253,7 +266,7 @@ export default function ResearchPage() {
               onChange={(e) => setIncludeCitations(e.target.checked)}
               className="h-4 w-4 rounded-sm border-[#dfe1e5]"
             />
-            mencakup kutipan
+            {t("include citations")}
           </label>
 
           <button
@@ -261,7 +274,7 @@ export default function ResearchPage() {
             className="mt-4 flex cursor-pointer items-center gap-2 text-[#1a73e8] hover:underline"
           >
             <MailPlus className="h-4 w-4" />
-            Buat notifikasi
+            {t("Create alert")}
           </button>
         </aside>
 
@@ -271,16 +284,15 @@ export default function ResearchPage() {
             {rows === null ? (
               <div className="flex items-center justify-center gap-3 py-24 text-[#5f6368]">
                 <Loader2 className="h-5 w-5 animate-spin" />
-                Memuat artikel…
+                {t("Loading articles…")}
               </div>
             ) : visible.length === 0 ? (
               <div className="py-24 text-center text-[#5f6368]">
                 <p className="font-medium text-[#202124]">
-                  Artikel Anda tidak sesuai dengan dokumen apa pun.
+                  {t("Your search did not match any articles.")}
                 </p>
                 <p className="mt-1 text-sm">
-                  Coba kata kunci lain, atau kelola data lewat Admin Dashboard →
-                  Content → Resources (resource_type "research").
+                  {t("Try different keywords, or manage the data in Admin Dashboard → Content → Resources (type “research”).")}
                 </p>
               </div>
             ) : (
@@ -316,11 +328,11 @@ export default function ResearchPage() {
                           <span className="text-[#5f6368]">
                             {" "}
                             {r.published_date
-                              ? new Intl.DateTimeFormat("id-ID", {
+                              ? new Intl.DateTimeFormat(locale, {
                                   year: "numeric",
                                   month: "long",
                                 }).format(new Date(r.published_date))
-                              : "tanpa tanggal"}
+                              : t("no date")}
                           </span>
                         </p>
                         <p className="mt-1 text-[13px] leading-snug text-[#4d5156]">
@@ -329,29 +341,29 @@ export default function ResearchPage() {
                         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
                           <button type="button" className="flex cursor-pointer items-center gap-1 text-[#1a0dab] hover:underline">
                             <Star className="h-3.5 w-3.5" />
-                            Simpan
+                            {t("Save")}
                           </button>
                           <button type="button" className="flex cursor-pointer items-center gap-1 text-[#1a0dab] hover:underline">
                             <Quote className="h-3.5 w-3.5" />
-                            Kutip
+                            {t("Cite")}
                           </button>
                           {r.citations > 0 && (
                             <span className="text-[#1a0dab]">
-                              Dirujuk {r.citations} kali
+                              {t("Cited by {count}", { count: r.citations })}
                             </span>
                           )}
                           <Link
                             to={`/research/${r.slug}`}
                             className="text-[#1a0dab] hover:underline"
                           >
-                            Artikel terkait
+                            {t("Related articles")}
                           </Link>
                           {r.versions_count > 0 && (
                             <Link
                               to={`/research/${r.slug}`}
                               className="text-[#1a0dab] hover:underline"
                             >
-                              {r.versions_count} versi
+                              {t("All {count} versions", { count: r.versions_count })}
                             </Link>
                           )}
                           {r.source_url && (
@@ -379,7 +391,7 @@ export default function ResearchPage() {
                           >
                             [<span className="text-[#4d5156]">PDF</span>] {domain}
                           </a>
-                          <p className="mt-1 text-[#1a0dab]">◆ Baca cepat</p>
+                          <p className="mt-1 text-[#1a0dab]">◆ {t("Quick read")}</p>
                         </div>
                       )}
                     </li>
@@ -393,7 +405,7 @@ export default function ResearchPage() {
           {rows !== null && (
             <nav
               className="mt-10 flex min-w-0 max-w-3xl items-center justify-center gap-2 py-4 text-sm"
-              aria-label="Penomoran halaman"
+              aria-label={t("Pagination")}
             >
               {pageCount > 1 && (
                 <>
@@ -405,7 +417,7 @@ export default function ResearchPage() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                     O_O
-                    <span className="sr-only">Halaman sebelumnya</span>
+                    <span className="sr-only">{t("Previous page")}</span>
                   </button>
                   {Array.from({ length: pageCount }, (_, i) => i + 1).map((p) => (
                     <button
@@ -430,7 +442,7 @@ export default function ResearchPage() {
                   >
                     ›»
                     <ChevronRight className="h-4 w-4" />
-                    <span className="sr-only">Halaman berikutnya</span>
+                    <span className="sr-only">{t("Next page")}</span>
                   </button>
                 </>
               )}
@@ -440,21 +452,21 @@ export default function ResearchPage() {
           {/* Penelusuran terkait */}
           {visible.length > 0 && (
             <section className="max-w-3xl pt-10">
-              <h2 className="text-xl text-[#202124]">Penelusuran terkait</h2>
+              <h2 className="text-xl text-[#202124]">{t("Related searches")}</h2>
               <div className="mt-4 grid grid-cols-1 gap-x-16 gap-y-2 sm:grid-cols-2">
-                {[
-                  ["artikel", "kesehatan"],
-                  ["artikel", "iklim"],
-                  ["artikel", "pendidikan"],
-                  ["artikel", "lingkungan"],
-                  ["artikel", "mangrove"],
-                  ["artikel", "steam"],
-                ].map(([base, tail]) => (
-                  <p key={tail} className="text-[15px]">
-                    <span className="text-[#202124]">{base} </span>
-                    <span className="cursor-pointer font-bold text-[#1a0dab] hover:underline">
-                      {tail}
-                    </span>
+                {["health", "climate", "education", "environment", "mangrove", "steam"].map((term) => (
+                  <p key={term} className="text-[15px]">
+                    <span className="text-[#202124]">{t("article")} </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery(t(term))
+                        setPage(1)
+                      }}
+                      className="cursor-pointer font-bold text-[#1a0dab] hover:underline"
+                    >
+                      {t(term)}
+                    </button>
                   </p>
                 ))}
               </div>

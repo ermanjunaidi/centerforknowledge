@@ -13,19 +13,21 @@ import { Button } from "@/components/ui/button"
 import { ApiError, dashboardApi } from "@/lib/api"
 import type { DashboardSummary } from "@/lib/types"
 import { useAuth } from "@/context/auth-context"
+import { useI18n } from "@/i18n/i18n-context"
+import type { TranslateVars } from "@/i18n/i18n-context"
 
-function fmtRelative(input: string): string {
+function fmtRelative(input: string, t: (text: string, vars?: TranslateVars) => string): string {
   try {
     const d = new Date(input)
     if (Number.isNaN(d.valueOf())) return input
     const diff = Date.now() - d.valueOf()
     const mins = Math.floor(diff / 60_000)
-    if (mins < 1) return "just now"
-    if (mins < 60) return `${mins}m ago`
+    if (mins < 1) return t("just now")
+    if (mins < 60) return t("{n}m ago", { n: mins })
     const hours = Math.floor(mins / 60)
-    if (hours < 24) return `${hours}h ago`
+    if (hours < 24) return t("{n}h ago", { n: hours })
     const days = Math.floor(hours / 24)
-    return `${days}d ago`
+    return t("{n}d ago", { n: days })
   } catch {
     return input
   }
@@ -33,6 +35,7 @@ function fmtRelative(input: string): string {
 
 export default function AdminDashboard() {
   const { hasPermission } = useAuth()
+  const { t } = useI18n()
   const canView = hasPermission("dashboard:read")
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
@@ -59,7 +62,7 @@ export default function AdminDashboard() {
         setError(
           e instanceof ApiError
             ? `${e.message} (HTTP ${e.status})`
-            : "Failed to load dashboard data",
+            : t("Failed to load dashboard data"),
         )
       } finally {
         if (!cancelled) setLoading(false)
@@ -68,7 +71,7 @@ export default function AdminDashboard() {
     return () => {
       cancelled = true
     }
-  }, [canView, reloadNonce])
+  }, [canView, reloadNonce, t])
 
   // Event-scope refresh: showing the spinner is fine here (not an effect).
   const refresh = useCallback(() => {
@@ -85,30 +88,34 @@ export default function AdminDashboard() {
 
   const statCards = [
     {
-      title: "Total Users",
+      title: t("Total Users"),
       value: summary ? String(summary.users.total) : "—",
       sub: summary
-        ? `${summary.users.active} active · ${summary.users.inactive} inactive`
+        ? t("{active} active · {inactive} inactive", { active: summary.users.active, inactive: summary.users.inactive })
         : null,
       icon: Users,
     },
     {
-      title: "Roles & Permissions",
+      title: t("Roles & Permissions"),
       value: summary ? String(summary.roles.total) : "—",
-      sub: summary ? `${summary.permissions.total} permission keys` : null,
+      sub: summary ? t("{count} permission keys", { count: summary.permissions.total }) : null,
       icon: ShieldCheck,
     },
     {
-      title: "Resources",
+      title: t("Resources"),
       value: summary ? String(summary.resources.total) : "—",
-      sub: summary ? `${summary.resources.featured} featured` : null,
+      sub: summary ? t("{count} featured", { count: summary.resources.featured }) : null,
       icon: FileText,
     },
     {
-      title: "Content Items",
+      title: t("Content Items"),
       value: summary ? String(totalContent) : "—",
       sub: summary
-        ? `${summary.topics.total} topics · ${summary.initiatives.total} initiatives · ${summary.regions.total} regions`
+        ? t("{topics} topics · {initiatives} initiatives · {regions} regions", {
+            topics: summary.topics.total,
+            initiatives: summary.initiatives.total,
+            regions: summary.regions.total,
+          })
         : null,
       icon: Layers,
     },
@@ -118,9 +125,9 @@ export default function AdminDashboard() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Dashboard")}</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            You don&apos;t have permission to view the dashboard summary.
+            {t("You don't have permission to view the dashboard summary.")}
           </p>
         </div>
       </div>
@@ -131,9 +138,9 @@ export default function AdminDashboard() {
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Dashboard")}</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Live overview of every record in the platform.
+            {t("Live overview of every record in the platform.")}
           </p>
         </div>
         <Button
@@ -143,7 +150,7 @@ export default function AdminDashboard() {
           disabled={loading}
         >
           <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
+          {t("Refresh")}
         </Button>
       </div>
 
@@ -161,7 +168,7 @@ export default function AdminDashboard() {
 
       {!loading && !summary && !error && (
         <p className="text-sm text-muted-foreground py-8 text-center">
-          No dashboard data yet.
+          {t("No dashboard data yet.")}
         </p>
       )}
 
@@ -193,12 +200,12 @@ export default function AdminDashboard() {
             {/* Recent Activity */}
             <Card className="lg:col-span-2">
               <CardHeader>
-                <CardTitle className="text-base">Recent Activity</CardTitle>
+                <CardTitle className="text-base">{t("Recent Activity")}</CardTitle>
               </CardHeader>
               <CardContent>
                 {summary.recent_activity.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    No activity recorded yet.
+                    {t("No activity recorded yet.")}
                   </p>
                 ) : (
                   <div className="space-y-4">
@@ -215,11 +222,11 @@ export default function AdminDashboard() {
                           <p className="truncate">
                             <span className="font-medium">{item.title}</span>{" "}
                             <span className="text-muted-foreground">
-                              {item.subtitle}
+                              {t(item.subtitle)}
                             </span>
                           </p>
                           <p className="text-xs text-muted-foreground mt-0.5">
-                            {fmtRelative(item.created_at)}
+                            {fmtRelative(item.created_at, t)}
                           </p>
                         </div>
                       </div>
@@ -232,15 +239,15 @@ export default function AdminDashboard() {
             {/* Content breakdown */}
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Content Breakdown</CardTitle>
+                <CardTitle className="text-base">{t("Content Breakdown")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   {[
-                    { label: "Topics", value: summary.topics.total },
-                    { label: "Initiatives", value: summary.initiatives.total },
-                    { label: "Resources", value: summary.resources.total },
-                    { label: "Regions", value: summary.regions.total },
+                    { label: t("Topics"), value: summary.topics.total },
+                    { label: t("Initiatives"), value: summary.initiatives.total },
+                    { label: t("Resources"), value: summary.resources.total },
+                    { label: t("Regions"), value: summary.regions.total },
                   ].map((row) => (
                     <div
                       key={row.label}
@@ -253,13 +260,13 @@ export default function AdminDashboard() {
                 </div>
                 <div className="border-t pt-3">
                   <p className="text-xs font-medium text-muted-foreground mb-2">
-                    Resources by type
+                    {t("Resources by type")}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {(["insights", "research", "technical_perspectives"] as const).map(
-                      (t) => (
-                        <Badge key={t} variant="secondary">
-                          {t}: {resourceTypes[t] ?? 0}
+                      (type) => (
+                        <Badge key={type} variant="secondary">
+                          {t(type)}: {resourceTypes[type] ?? 0}
                         </Badge>
                       ),
                     )}
@@ -267,17 +274,17 @@ export default function AdminDashboard() {
                 </div>
                 <div className="border-t pt-3">
                   <p className="text-xs font-medium text-muted-foreground mb-2">
-                    Latest users
+                    {t("Latest users")}
                   </p>
                   {summary.recent_users.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">None yet.</p>
+                    <p className="text-xs text-muted-foreground">{t("None yet.")}</p>
                   ) : (
                     <ul className="space-y-1.5 text-sm">
                       {summary.recent_users.map((u) => (
                         <li key={u.id} className="flex justify-between gap-2">
                           <span className="truncate">{u.name}</span>
                           <span className="text-muted-foreground text-xs shrink-0">
-                            {fmtRelative(u.created_at)}
+                            {fmtRelative(u.created_at, t)}
                           </span>
                         </li>
                       ))}
