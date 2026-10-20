@@ -1,9 +1,8 @@
 import { LANGUAGES, useI18n } from "@/i18n/i18n-context"
 import { cn } from "@/lib/utils"
 
-// EN | ID toggle. `variant="landing"` renders unstyled markup that the
-// landing theme styles via .lang-switch (landing.css); the default variant
-// uses Tailwind for the admin/auth pages.
+// EN | ID toggle. `variant="landing"` matches the landing header (outlined
+// gold active state); the default variant suits the admin/auth pages.
 export default function LanguageSwitcher({
   variant = "default",
   className,
@@ -15,7 +14,11 @@ export default function LanguageSwitcher({
 
   if (variant === "landing") {
     return (
-      <div className={cn("lang-switch", className)} role="group" aria-label={t("Language")}>
+      <div
+        className={cn("inline-flex items-center gap-0.5 font-archivo-cond text-[13px] font-bold", className)}
+        role="group"
+        aria-label={t("Language")}
+      >
         {LANGUAGES.map((l) => (
           <button
             key={l.code}
@@ -24,6 +27,10 @@ export default function LanguageSwitcher({
             aria-pressed={lang === l.code}
             title={l.label}
             onClick={() => setLang(l.code)}
+            className={cn(
+              "cursor-pointer rounded-xs border px-1.5 py-1 transition-colors hover:text-cki-ink",
+              lang === l.code ? "border-cki-gold text-cki-ink" : "border-transparent text-cki-gray",
+            )}
           >
             {l.short}
           </button>
