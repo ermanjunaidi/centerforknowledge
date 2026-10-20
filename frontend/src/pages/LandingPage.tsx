@@ -22,7 +22,9 @@ const LANDING_STYLESHEETS = [
   "/assets/css/site-2.css",
   "/assets/css/site-3.css",
   "/assets/css/site-4.css",
-  "/assets/css/fonts.css",
+  // ?v= dinaikkan setiap isi file berubah: nama file tetap, jadi tanpa ini
+  // browser/Cloudflare memakai salinan lama dari cache.
+  "/assets/css/fonts.css?v=2",
 ]
 
 const RESOURCE_TYPE_LABELS: Partial<Record<ResourceType, string>> = {
