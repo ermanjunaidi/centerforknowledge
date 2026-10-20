@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"time"
+
 	"github.com/gofiber/fiber/v2"
 
 	"backend/internal/handlers"
@@ -43,8 +45,9 @@ func SetupRoutes(
 
 	// Public auth endpoints (register, login). No RequireAuth.
 	auth := api.Group("/auth")
-	auth.Post("/register", authHandler.Register)
-	auth.Post("/login", authHandler.Login)
+	// Rate-limited per client IP: password guessing / sign-up spam.
+	auth.Post("/register", middleware.RateLimit(5, time.Hour), authHandler.Register)
+	auth.Post("/login", middleware.RateLimit(10, 15*time.Minute), authHandler.Login)
 
 	// Protected auth endpoints (me, change-password). JWT required.
 	// change-password intentionally has NO RequirePermission: any

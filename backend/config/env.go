@@ -99,7 +99,22 @@ func NewEnv() *Env {
 		os.Exit(1)
 	}
 
+	// ── Startup validation: production MUST NOT run with a guessable JWT
+	// secret — anyone who knows it can forge admin tokens.
+	if env.AppEnv == "production" && weakJWTSecret(env.JWTSecret) {
+		fmt.Println("[config] FATAL: JWT_SECRET di production kosong/default/terlalu pendek (min 32 karakter).")
+		fmt.Println("[config] Buat yang baru: openssl rand -hex 32")
+		os.Exit(1)
+	}
+
 	return env
+}
+
+// weakJWTSecret reports secrets that are too short or still a placeholder
+// (template defaults such as "supersecret" / "*-change-me").
+func weakJWTSecret(secret string) bool {
+	s := strings.ToLower(secret)
+	return len(secret) < 32 || s == "supersecret" || strings.Contains(s, "change-me") || strings.Contains(s, "changeme")
 }
 
 // DSN returns the Postgres connection string.

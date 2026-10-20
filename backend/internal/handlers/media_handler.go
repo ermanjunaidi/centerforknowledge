@@ -210,6 +210,10 @@ func (h *MediaHandler) Serve(c *fiber.Ctx) error {
 	// Uploaded bytes are untrusted: refuse MIME sniffing. Filenames never
 	// get overwritten (uploads collide-guard), so caching is safe.
 	c.Set(fiber.HeaderXContentTypeOptions, "nosniff")
+	// An SVG opened directly (not via <img>) is a document that can run
+	// script on this origin — where the admin token lives. Sandbox it:
+	// no script, no external loads; inline styles keep SVGs rendering.
+	c.Set(fiber.HeaderContentSecurityPolicy, "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox")
 	c.Set(fiber.HeaderCacheControl, "public, max-age=3600")
 	return c.Send(data)
 }

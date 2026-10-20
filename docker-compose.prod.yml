@@ -19,12 +19,8 @@
 #     dan di-bind-mount ke Nginx container. Tanpa multi-stage Dockerfile
 #     demi simplicity — host butuh Node.js + npm (lihat apps/run.sh menu 2).
 #
-# TEMP (Aug 2026): FE production dijalankan SAMA seperti local dev — Vite dev
-# server (npm run dev) di dalam node:22-alpine container, port = VITE_PORT
-# (sama dengan local dev), plus port mapping localhost:VITE_PORT. Lihat
-# komentar service `frontend` di bawah untuk detail arsitektur baru ini.
-# nginx.conf tidak lagi dipakai oleh service frontend (masih ada di repo
-# untuk backward-compat / revert ke static mode).
+# Okt 2026: FE production kembali ke static build + nginx (Vite dev server
+# tidak aman untuk publik). Lihat komentar service `frontend` di bawah.
 #
 # Placeholder `ckigroup`, `ckigroup.org`, `ckigroup.org`,
 # dan `api.ckigroup.org` di-substitute oleh create_new_project di
@@ -40,32 +36,18 @@
 
 services:
   frontend:
-    # TEMP (Aug 2026, per user request): FE production dijalankan SAMA seperti
-    # local dev mode — Vite dev server (`npm run dev`), BUKAN static build + nginx.
-    #   • image node:22-alpine (bukan nginx:alpine) — vite dev server di dalam
-    #     container. esbuild binary beda per platform (host glibc vs alpine/musl)
-    #     → node_modules HOST tidak bisa dipakai; container install sendiri ke
-    #     named volume `fe_node_modules` (TIDAK menimpa node_modules host).
-    #   • volumes: ./frontend:/app → source + frontend/.env dibaca langsung
-    #     oleh vite (VITE_PORT dari frontend/.env = port local dev).
-    #   • command: npm install + `npm run dev -- --host 0.0.0.0` → bind semua
-    #     interface supaya reachable dari Traefik + host port mapping.
-    #   • ports "${VITE_PORT:-5173}:${VITE_PORT:-5173}" → localhost:VITE_PORT
-    #     juga bisa diakses (sama seperti local dev).
-    #   • environment VITE_PROXY_TARGET=http://backend:${APP_PORT:-8080} →
-    #     vite proxy /api ke backend service di Docker network (bukan
-    #     localhost — di dalam container localhost = container sendiri).
-    image: node:22-alpine
-    working_dir: /app
+    # Static build + nginx (bukan Vite dev server: dev server tidak dirancang
+    # untuk internet publik — riwayat CVE baca-file, source code terekspos).
+    #   • Build di host dulu: `cd frontend && npm run build` → frontend/dist/
+    #   • nginx.conf: SPA fallback, cache /assets/, proxy /api → backend,
+    #     security headers.
+    #   • Tidak ada host port mapping: hanya dijangkau lewat Traefik.
+    image: nginx:alpine
     volumes:
-      - ./frontend:/app
-      - fe_node_modules:/app/node_modules
-    command: sh -c "npm install --legacy-peer-deps && npm run dev -- --host 0.0.0.0"
-    environment:
-      - VITE_PROXY_TARGET=http://backend:${APP_PORT:-8080}
-      - VITE_BASE_DOMAIN=${BASE_DOMAIN:-}
-    ports:
-      - "${VITE_PORT:-5173}:${VITE_PORT:-5173}"
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
     restart: unless-stopped
     networks:
       - default
@@ -77,11 +59,7 @@ services:
       #   SUBDOMAIN: Host(`APP.DOMAIN`)
       - "traefik.http.routers.ckigroup-fe.rule=Host(`ckigroup.org`)"
       - "traefik.http.routers.ckigroup-fe.entrypoints=web"
-      # FE container listen port = VITE_PORT (vite dev server, dibaca dari
-      # frontend/.env). Root .env sekarang punya VITE_PORT (generate_env_files
-      # menulis VITE_PORT=${FE_PORT}) → placeholder resolve per-app,
-      # mis. VITE_PORT=5174 → Traefik routes ke 5174 di dalam container.
-      - "traefik.http.services.ckigroup-fe.loadbalancer.server.port=${VITE_PORT:-5173}"
+      - "traefik.http.services.ckigroup-fe.loadbalancer.server.port=80"
   backend:
     # Backend tetap di-build INSIDE container via `command:` supaya host TIDAK
     # butuh Go toolchain (cukup Docker + Node.js).
@@ -156,10 +134,6 @@ services:
 #                        (user-defined external network, BUKAN default bridge)
 # ──────────────────────────────────────────────────────────────────────────────
 volumes:
-  # Named volume untuk node_modules container (Alpine/musl build). Container
-  # menjalankan `npm install` sendiri di volume ini — node_modules host milik
-  # user TIDAK disentuh (cek runsh check_node_modules_owner).
-  fe_node_modules:
   # Named volume untuk data Postgres production (service `db`).
   pgdata:
 
