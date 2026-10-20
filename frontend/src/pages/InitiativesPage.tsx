@@ -39,12 +39,20 @@ export default function InitiativesPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let cancelled = false
     siteApi
       .get(lang)
-      .then((b) => setItems(b.initiatives ?? []))
-      .catch((e: unknown) =>
-        setError(e instanceof ApiError ? `${e.message} (HTTP ${e.status})` : t("Could not connect to the server.")),
-      )
+      .then((b) => {
+        if (!cancelled) setItems(b.initiatives ?? [])
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          setError(e instanceof ApiError ? `${e.message} (HTTP ${e.status})` : t("Could not connect to the server."))
+        }
+      })
+    return () => {
+      cancelled = true
+    }
   }, [lang, t])
 
   if (error) {

@@ -211,14 +211,20 @@ export default function LandingPage() {
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
+  // Hanya respons request terakhir yang dipakai: ganti bahasa cepat (EN→ID)
+  // tidak boleh tertimpa respons bahasa lama yang datang belakangan.
+  const requestRef = useRef(0)
   const load = useCallback(() => {
+    const requestID = ++requestRef.current
     siteApi
       .get(lang)
       .then((b) => {
+        if (requestID !== requestRef.current) return
         bundleRef.current = b
         setBundle(b)
       })
       .catch((e: unknown) => {
+        if (requestID !== requestRef.current) return
         // Gagal refetch saat konten lama sudah tampil → biarkan konten lama,
         // jangan ganti halaman dengan error.
         if (!bundleRef.current) {
