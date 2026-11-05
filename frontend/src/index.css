@@ -5,7 +5,8 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Landing page (font: src/pages/landing-fonts.css). */
+/* Landing page (font: src/pages/landing-fonts.css). The color tokens below
+   are switched for dark mode in the `.dark` block further down. */
 @theme {
     --font-caslon: "Libre Caslon Text", Georgia, serif;
     --font-archivo: "Archivo", system-ui, sans-serif;
@@ -16,6 +17,39 @@
     --color-cki-green: #32864b;
     --color-cki-gold: #f3b229;
     --color-cki-gold-light: #ffd271;
+    /* Dark band (search tray, menu, footer) and text on gold/white: dark in both themes. */
+    --color-cki-panel: #1a1919;
+    --color-cki-black: #1a1919;
+
+    /* Simple public pages (initiatives, placeholder, 404, login). */
+    --color-site-fg: #1a1a1a;
+    --color-site-body: #333333;
+    --color-site-text: #4a4a4a;
+    --color-site-olive: #7c6d2a;
+    --color-site-olive-hover: #6a5d24;
+    --color-site-on-olive: #ffffff;
+    --color-site-khaki: #8f8e6d;
+    --color-site-lime: #bdbd45;
+    --color-site-sand: #e5e0d2;
+    --color-site-cream: #f4f0e4;
+
+    /* Research pages (search-results look). */
+    --color-serp-bg: #ffffff;
+    --color-serp-fg: #202124;
+    --color-serp-muted: #5f6368;
+    --color-serp-meta: #70757a;
+    --color-serp-snippet: #4d5156;
+    --color-serp-link: #1a0dab;
+    --color-serp-url: #006621;
+    --color-serp-blue: #1a73e8;
+    --color-serp-red: #d93025;
+    --color-serp-line: #ebebeb;
+    --color-serp-input: #dfe1e5;
+    --color-serp-hover: #f1f3f4;
+    --color-serp-active: #d1d1d1;
+    --color-serp-disabled: #c1c1c1;
+    --color-serp-notice: #fef7e0;
+    --color-serp-notice-fg: #7c5b00;
 }
 
 @theme inline {
@@ -97,14 +131,49 @@
 }
 
 .dark {
+    color-scheme: dark;
+
+    --color-cki-ink: #ecebe8;
+    --color-cki-gray: #a3a29f;
+    --color-cki-line: #2f2e2c;
+    --color-cki-green: #5cb878;
+    --color-cki-panel: #0b0b0a;
+
+    --color-site-fg: #ecebe8;
+    --color-site-body: #d4d2cd;
+    --color-site-text: #b5b3ae;
+    --color-site-olive: #cdb85e;
+    --color-site-olive-hover: #ddc972;
+    --color-site-on-olive: #1a1919;
+    --color-site-khaki: #aaa884;
+    --color-site-sand: #3a372e;
+    --color-site-cream: #12110d;
+
+    --color-serp-bg: #202124;
+    --color-serp-fg: #e8eaed;
+    --color-serp-muted: #9aa0a6;
+    --color-serp-meta: #9aa0a6;
+    --color-serp-snippet: #bdc1c6;
+    --color-serp-link: #8ab4f8;
+    --color-serp-url: #81c995;
+    --color-serp-blue: #8ab4f8;
+    --color-serp-red: #f28b82;
+    --color-serp-line: #3c4043;
+    --color-serp-input: #5f6368;
+    --color-serp-hover: #303134;
+    --color-serp-active: #3c4043;
+    --color-serp-disabled: #5f6368;
+    --color-serp-notice: #3a2f0b;
+    --color-serp-notice-fg: #fdd663;
+
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
+    --primary: #cdb85e;
+    --primary-foreground: #1a1919;
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);

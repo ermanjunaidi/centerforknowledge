@@ -21,6 +21,7 @@ import (
 //	/api/permissions      — `roles:read` (admin UI catalog)
 //	/api/content/*        — gated per-endpoint by `content:*` permissions
 //	/api/site             — public landing-page bundle (no auth)
+//	/api/newsletter       — public newsletter sign-up (rate-limited)
 //	/api/settings/*       — landing copy/nav editor; `settings:read` / `settings:write`
 //	/api/media/:filename  — public image files from uploads dir; write/delete
 //	                        reuse `content:*` permissions
@@ -33,6 +34,7 @@ func SetupRoutes(
 	dashboardHandler *handlers.DashboardHandler,
 	siteHandler *handlers.SiteHandler,
 	mediaHandler *handlers.MediaHandler,
+	newsletterHandler *handlers.NewsletterHandler,
 	jwtSecret string,
 ) {
 	api := app.Group("/api")
@@ -40,6 +42,8 @@ func SetupRoutes(
 	// Public website bundle for the landing page: site copy/settings plus
 	// the topics / initiatives / resources / regions catalog.
 	api.Get("/site", siteHandler.Site)
+	// Public newsletter sign-up (footer "Stay Informed" form).
+	api.Post("/newsletter", middleware.RateLimit(5, time.Hour), newsletterHandler.Subscribe)
 
 	resolver := func() string { return jwtSecret }
 

@@ -98,6 +98,7 @@ func main() {
 		&models.Resource{},
 		&models.Region{},
 		&models.SiteSetting{},
+		&models.NewsletterSubscriber{},
 	); err != nil {
 		log.Fatalf("Failed to migrate database: %v", err)
 	}
@@ -148,6 +149,7 @@ func main() {
 	contentHandler := handlers.NewContentHandler(contentService)
 	dashboardHandler := handlers.NewDashboardHandler(userRepo, roleRepo, permissionRepo, contentRepo)
 	siteHandler := handlers.NewSiteHandler(settingRepo, contentRepo)
+	newsletterHandler := handlers.NewNewsletterHandler(db)
 	// Uploaded images live on disk under MEDIA_DIR (default uploads/media —
 	// git-ignored), bind-mounted with the backend folder so they survive
 	// container rebuilds.
@@ -216,7 +218,7 @@ func main() {
 		})
 	})
 
-	routes.SetupRoutes(app, authHandler, userHandler, roleHandler, contentHandler, dashboardHandler, siteHandler, mediaHandler, env.JWTSecret)
+	routes.SetupRoutes(app, authHandler, userHandler, roleHandler, contentHandler, dashboardHandler, siteHandler, mediaHandler, newsletterHandler, env.JWTSecret)
 
 	addr := fmt.Sprintf(":%s", env.AppPort)
 	log.Printf("[server] Starting on %s (env=%s)", addr, env.AppEnv)
@@ -344,10 +346,25 @@ func bootstrapContent(db *gorm.DB) error {
 		{Name: "Cities", Slug: "cities", Display: "hidden", SortOrder: 10},
 		{Name: "Forests", Slug: "forests", Display: "hidden", SortOrder: 11},
 	}
-	for i := range topics {
-		if err := db.Unscoped().Where("slug = ?", topics[i].Slug).FirstOrCreate(&topics[i]).Error; err != nil {
+	// Each catalog is seeded only while its table is empty (fresh install).
+	// Matching by slug on every start re-created rows the admin had renamed
+	// (e.g. topic slug "kesehatan-publik" → "Public Health"), which showed up
+	// as duplicate topic tiles on the landing page.
+	isEmpty := func(model any) (bool, error) {
+		var n int64
+		err := db.Unscoped().Model(model).Count(&n).Error
+		return n == 0, err
+	}
+	seedAll := func(model any, create func() error) error {
+		empty, err := isEmpty(model)
+		if err != nil || !empty {
 			return err
 		}
+		return create()
+	}
+
+	if err := seedAll(&models.Topic{}, func() error { return db.Create(&topics).Error }); err != nil {
+		return err
 	}
 
 	resolveTopicSlug := func(slug string) *uint {
@@ -396,19 +413,17 @@ func bootstrapContent(db *gorm.DB) error {
 			TopicID: resolveTopicSlug("finance"),
 		},
 	}
-	for i := range initiatives {
-		if err := db.Unscoped().Where("slug = ?", initiatives[i].Slug).FirstOrCreate(&initiatives[i]).Error; err != nil {
-			return err
-		}
+	if err := seedAll(&models.Initiative{}, func() error { return db.Create(&initiatives).Error }); err != nil {
+		return err
 	}
 
 	regions := []models.Region{
-		{Name: "Asia", Slug: "asia"},
+		{Name: "Brebes", Slug: "brebes"},
+		{Name: "Semarang", Slug: "semarang"},
+		{Name: "Gresik", Slug: "gresik"},
 	}
-	for i := range regions {
-		if err := db.Unscoped().Where("slug = ?", regions[i].Slug).FirstOrCreate(&regions[i]).Error; err != nil {
-			return err
-		}
+	if err := seedAll(&models.Region{}, func() error { return db.Create(&regions).Error }); err != nil {
+		return err
 	}
 
 	timePtr := func(y int, m time.Month, d int) *time.Time {
@@ -497,10 +512,8 @@ func bootstrapContent(db *gorm.DB) error {
 			Citations:     112,
 		},
 	}
-	for i := range resources {
-		if err := db.Unscoped().Where("slug = ?", resources[i].Slug).FirstOrCreate(&resources[i]).Error; err != nil {
-			return err
-		}
+	if err := seedAll(&models.Resource{}, func() error { return db.Create(&resources).Error }); err != nil {
+		return err
 	}
 
 	// Database lama yang sudah berisi artikel dengan slug dummy-* dipindahkan
@@ -632,7 +645,7 @@ func bootstrapSettings(db *gorm.DB) error {
 			{"url": "/insights/growing-water-risks-food-crops"},
 		},
 		"home.what_we_do":     "Pengetahuan hanya berarti bila membawa perubahan. CKI hadir untuk menjembatani riset, data, dan kerja lapangan menjadi kebijakan dan aksi nyata—bersama pemerintah daerah, organisasi masyarakat sipil, akademisi, dan komunitas di berbagai wilayah Indonesia. Kami bekerja lintas isu, dari ketahanan lingkungan hingga kesehatan masyarakat, dengan satu prinsip yang sama: pengetahuan harus berpihak pada yang paling terdampak.",
-		"home.projects_intro": "CKI bekerja bersama beragam pemangku kepentingan—universitas, pemerintah daerah, organisasi masyarakat sipil, dan komunitas—untuk membangun jalan menuju tata kelola pengetahuan yang inklusif, berkeadilan, dan berdampak nyata bagi lingkungan serta kesehatan, sesuai konteks lokal masing-masing wilayah. Kenali lebih jauh 6 program dan inisiatif kami.",
+		"home.projects_intro": "CKI bekerja bersama beragam pemangku kepentingan—universitas, pemerintah daerah, organisasi masyarakat sipil, dan komunitas—untuk membangun jalan menuju tata kelola pengetahuan yang inklusif, berkeadilan, dan berdampak nyata bagi lingkungan serta kesehatan, sesuai konteks lokal masing-masing wilayah. Kenali lebih jauh program dan inisiatif kami.",
 		"home.global_reach": map[string]any{
 			"title":    "Wilayah Kerja",
 			"intro":    "Meski tim CKI masih kecil, kami memilih untuk memusatkan kerja pada wilayah dengan potensi dampak terbesar. Wilayah fokus kami adalah rumah bagi kelompok masyarakat paling rentan, menyimpan ekosistem pesisir yang vital, sekaligus berada di titik temu antara pertumbuhan industri dan risiko lingkungan yang akan terus meningkat dalam beberapa tahun mendatang. Saat ini kami menjalankan program di Kabupaten Brebes, Kota Semarang, dan Kabupaten Gresik—tiga wilayah di pesisir utara Jawa yang mewakili tantangan iklim, keadilan sosial, dan tata kelola lingkungan yang saling berkaitan. Kami bekerja bersama universitas, pemerintah daerah, dan organisasi masyarakat sipil di setiap wilayah untuk memastikan setiap program berakar pada konteks setempat.",
@@ -660,7 +673,9 @@ func bootstrapSettings(db *gorm.DB) error {
 			},
 			"ourWork": link("Our Work", "/our-work"),
 			"regions": []map[string]any{
-				link("Asia", "/our-work"),
+				link("Brebes", "/initiatives/climate-citizen-assembly"),
+				link("Semarang", "/initiatives/raga"),
+				link("Gresik", "/initiatives/pantau-bareng-jiipe"),
 			},
 			"topics": []map[string]any{
 				link("Kesehatan Publik", "/research"),

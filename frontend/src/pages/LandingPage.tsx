@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useNavigate } from "react-router"
-import { ArrowRight, Loader2, Menu, Search, X } from "lucide-react"
+import { ArrowRight, CheckCircle2, Loader2, Mail, MapPin, Menu, Phone, Search, X } from "lucide-react"
 import logocki from "@/assets/logocki.jpeg"
 import { useAuth } from "@/context/auth-context"
+import InitiativeMeta from "@/components/InitiativeMeta"
+import { splitTagline, taglineLocations } from "@/lib/initiativeMeta"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
+import ThemeToggle from "@/components/ThemeToggle"
 import { useI18n } from "@/i18n/i18n-context"
 import { ApiError, siteApi } from "@/lib/api"
 import type { NavLinkItem, Resource, ResourceType, SiteBundle } from "@/lib/types"
@@ -33,8 +36,13 @@ const CONTAINER = "mx-auto w-full max-w-[1390px] px-5 md:px-12"
 const SECTION_TITLE = "border-t-[5px] border-cki-ink pt-6 font-archivo text-[1.375rem] font-bold leading-tight"
 // Paragraf intro besar (What We Do, Program, Wilayah Kerja).
 const INTRO = "font-archivo text-xl leading-[1.55] font-light lg:text-2xl lg:leading-normal"
-const BUTTON_SMALL =
-  "inline-block border-2 border-cki-gold px-4 py-2 font-archivo-cond text-[13px] font-bold text-cki-ink transition-colors hover:bg-cki-gold"
+// Tombol aksi (hero, kartu program, footer).
+const BUTTON =
+  "inline-flex items-center gap-2 border-2 border-cki-gold px-5 py-2.5 font-archivo-cond text-sm font-bold tracking-[0.02em] transition-colors hover:bg-cki-gold hover:text-cki-black"
+// Satu gaya untuk semua menu utama di header.
+const NAV_LINK = "font-archivo-cond text-[15px] font-bold tracking-[0.08em] uppercase hover:text-cki-green"
+// Label kelompok kecil di footer & menu layar penuh.
+const FOOTER_LABEL = "mb-3 font-archivo-cond text-xs font-bold tracking-[0.1em] text-white/60 uppercase"
 
 function fmtDate(input: string | null, locale: string): string {
   if (!input) return ""
@@ -66,26 +74,34 @@ function SiteLink({
   className,
   children,
   onClick,
+  style,
+  "aria-label": ariaLabel,
 }: {
   href?: string | null
   className?: string
   children: React.ReactNode
   onClick?: () => void
+  style?: React.CSSProperties
+  "aria-label"?: string
 }) {
   if (href && href.startsWith("/") && !href.startsWith("/api/")) {
     return (
-      <Link to={href} className={className} onClick={onClick}>
+      <Link to={href} className={className} onClick={onClick} style={style} aria-label={ariaLabel}>
         {children}
       </Link>
     )
   }
+  // Anchor di halaman yang sama (#contact) dan mailto:/tel: tidak dibuka di tab baru.
+  const external = !!href && /^https?:\/\//i.test(href)
   return (
     <a
       href={href || undefined}
       className={className}
       onClick={onClick}
-      target={href ? "_blank" : undefined}
-      rel={href ? "noopener noreferrer" : undefined}
+      style={style}
+      aria-label={ariaLabel}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer" : undefined}
     >
       {children}
     </a>
@@ -146,7 +162,7 @@ function GearIcon() {
 function LandingSkeleton() {
   const { t } = useI18n()
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-white text-[#7c6d2a]">
+    <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-background text-site-olive">
       <Loader2 className="h-7 w-7 animate-spin" />
       <p className="text-sm font-semibold uppercase tracking-[0.14em]">
         {t("Loading content…")}
@@ -158,16 +174,48 @@ function LandingSkeleton() {
 function LandingError({ message, onRetry }: { message: string; onRetry: () => void }) {
   const { t } = useI18n()
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-white px-6 text-center text-[#1a1a1a]">
-      <h1 className="text-lg font-bold text-[#7c6d2a]">{t("Content could not be loaded")}</h1>
-      <p className="max-w-md text-sm text-[#4a4a4a]">{message}</p>
+    <div className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background px-6 text-center text-site-fg">
+      <h1 className="text-lg font-bold text-site-olive">{t("Content could not be loaded")}</h1>
+      <p className="max-w-md text-sm text-site-text">{message}</p>
       <button
         type="button"
         onClick={onRetry}
-        className="cursor-pointer rounded-sm border border-[#7c6d2a] px-4 py-2 text-sm font-bold text-[#7c6d2a] hover:bg-[#7c6d2a] hover:text-white"
+        className="cursor-pointer rounded-sm border border-site-olive px-4 py-2 text-sm font-bold text-site-olive hover:bg-site-olive hover:text-site-on-olive"
       >
         {t("Try again")}
       </button>
+    </div>
+  )
+}
+
+// Titik wilayah program pada peta default (/api/media/java-map.svg, viewBox
+// 680×286). Hanya dipakai bila peta itu yang terpasang; peta lain tampil
+// tanpa titik yang bisa diklik.
+const JAVA_MAP_MARKERS: { region: string; x: number; y: number }[] = [
+  { region: "Brebes", x: 284.4, y: 123.0 },
+  { region: "Semarang", x: 372.0, y: 130.8 },
+  { region: "Gresik", x: 515.3, y: 142.5 },
+]
+const JAVA_MAP_SIZE = { w: 680, h: 286 }
+
+type NewsletterState = "idle" | "sending" | "done" | "error"
+
+function ResourceCover({ item }: { item: Resource }) {
+  const { t } = useI18n()
+  const year = item.published_date ? new Date(item.published_date).getFullYear() : null
+  const tone =
+    item.resource_type === "insights"
+      ? "bg-cki-gold text-cki-black"
+      : item.resource_type === "research"
+        ? "bg-cki-green text-white"
+        : "bg-cki-panel text-white"
+  return (
+    <div className={cn("relative flex aspect-[16/10] flex-col justify-between overflow-hidden p-4", tone)} aria-hidden="true">
+      <span className="font-archivo-cond text-xs font-bold tracking-[0.12em] uppercase">{t(resourceLabel(item))}</span>
+      <span className="line-clamp-2 font-caslon text-lg leading-tight italic opacity-90">{item.topic?.name}</span>
+      {year ? (
+        <span className="absolute right-3 bottom-1 font-archivo text-5xl font-bold opacity-25">{year}</span>
+      ) : null}
     </div>
   )
 }
@@ -181,6 +229,7 @@ export default function LandingPage() {
   const [filterOpen, setFilterOpen] = useState(false)
   const [bundle, setBundle] = useState<SiteBundle | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [newsletter, setNewsletter] = useState<NewsletterState>("idle")
   const bundleRef = useRef<SiteBundle | null>(null)
   // Header diringkas (lebih pendek + garis bawah) saat halaman di-scroll.
   const [scrolled, setScrolled] = useState(false)
@@ -247,8 +296,8 @@ export default function LandingPage() {
 
   const settings = bundle.settings
   const site = settings.site
-  const navPrimary = settings["nav.primary"] ?? []
-  const navSecondary = settings["nav.secondary"] ?? []
+  // Satu daftar menu dengan satu gaya (Research … Contact).
+  const navItems = [...(settings["nav.primary"] ?? []), ...(settings["nav.secondary"] ?? [])]
   // Tombol tanpa link disembunyikan (kosongkan link di Admin → Settings).
   const donate = settings["nav.donate"]?.href ? settings["nav.donate"] : null
   const filterTopics = settings["nav.filter_topics"] ?? []
@@ -258,18 +307,41 @@ export default function LandingPage() {
   const howYouCanHelp = settings["home.how_you_can_help"]
   const stayInformed = settings["home.stay_informed"]
   const footer = settings.footer
+  const contact = footer.contact ?? {}
+  const social = (footer.social ?? []).filter((s) => s.href)
+  const partners = (footer.partners ?? []).filter((p) => p.label)
   const topics = bundle.topics ?? []
   const tileTopics = topics.filter((t) => t.display === "tile")
   const linkTopics = topics.filter((t) => t.display === "link")
+  const initiatives = bundle.initiatives ?? []
   const resources = bundle.resources ?? []
-  const heroFeatured = resources.filter((r) => r.featured).slice(0, 2)
+  // Resources di beranda: artikel unggulan dulu; tanpa unggulan, yang terbaru.
+  const featured = resources.filter((r) => r.featured)
+  const homeResources = (featured.length > 0 ? featured : resources).slice(0, 3)
+
+  // Intro miring di atas judul hanya tampil bila tidak mengulang judul.
+  const heroTitle = `${site.heroTitleStart}${site.heroTitleLink}${site.heroTitleEnd}`.toLowerCase()
+  const heroIntro = site.heroIntro?.trim()
+  const showHeroIntro = !!heroIntro && !heroTitle.includes(heroIntro.toLowerCase())
+
+  // Wilayah → program yang berlokasi di sana (dari metadata tagline).
+  const programsIn = (region: string) =>
+    initiatives.filter((p) =>
+      taglineLocations(p.tagline).some((loc) => loc.toLowerCase().includes(region.toLowerCase())),
+    )
+  const isJavaMap = /java-map\.svg$/.test(globalReach.mapImage ?? "")
+
+  // Tombol dukungan selalu tampil: link donasi bila diisi, lalu email
+  // kontak, terakhir blok Kontak di footer.
+  const supportHref =
+    howYouCanHelp.ctaHref || (contact.email ? `mailto:${contact.email}` : "#contact")
+
   const ourWorkGroups: [string, NavLinkItem[]][] = [
     [t("Regions"), footer.regions ?? []],
     [t("Topics"), footer.topics ?? []],
     [t("Centers"), footer.centers ?? []],
   ]
-  // Nav sekunder di header hanya muat dua item, jadi link akun
-  // (Sign In / Dashboard) tampil di menu hamburger.
+  // Link akun (Sign In / Dashboard) tampil di menu hamburger.
   const authLinks: NavLinkItem[] = isAuthenticated
     ? [{ label: t("Dashboard"), href: "/admin" }]
     : [
@@ -278,12 +350,23 @@ export default function LandingPage() {
       ]
   const closeMenu = () => setMobileOpen(false)
 
+  const subscribe = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const email = String(new FormData(e.currentTarget).get("email") ?? "").trim()
+    if (!email || newsletter === "sending") return
+    setNewsletter("sending")
+    siteApi
+      .subscribe(email, lang)
+      .then(() => setNewsletter("done"))
+      .catch(() => setNewsletter("error"))
+  }
+
   return (
-    <div className="min-h-svh bg-white font-archivo text-cki-ink antialiased">
+    <div className="min-h-svh bg-background font-archivo text-cki-ink antialiased">
       {/* ── Header ─────────────────────────────────────────────── */}
       <header
         className={cn(
-          "sticky top-0 z-40 bg-white transition-[height,box-shadow]",
+          "sticky top-0 z-40 bg-background transition-[height,box-shadow]",
           scrolled && "shadow-[0_1px_0_var(--color-cki-line)]",
         )}
       >
@@ -295,14 +378,11 @@ export default function LandingPage() {
           )}
         >
           <Logo siteName={site.name} />
-          <nav aria-label={t("Main navigation")} className="hidden lg:block">
-            <ul className="flex items-center gap-5">
-              {navPrimary.map((item) => (
+          <nav aria-label={t("Main navigation")} className="ml-auto hidden xl:block">
+            <ul className="flex items-center gap-6">
+              {navItems.map((item) => (
                 <li key={item.label}>
-                  <SiteLink
-                    href={item.href}
-                    className="font-archivo-cond text-[15px] font-bold tracking-[0.08em] uppercase hover:text-cki-green"
-                  >
+                  <SiteLink href={item.href} className={NAV_LINK}>
                     {item.label}
                   </SiteLink>
                 </li>
@@ -310,27 +390,17 @@ export default function LandingPage() {
             </ul>
           </nav>
 
-          <div className="ml-auto flex shrink-0 items-center md:gap-2">
-            <nav aria-label={t("Secondary navigation")} className="mr-3 hidden lg:block">
-              <ul className="flex items-center gap-6">
-                {navSecondary.map((item) => (
-                  <li key={item.label}>
-                    <SiteLink href={item.href} className="text-[15px] font-bold hover:text-cki-green">
-                      {item.label}
-                    </SiteLink>
-                  </li>
-                ))}
-              </ul>
-            </nav>
+          <div className="ml-auto flex shrink-0 items-center md:gap-2 xl:ml-4">
             {donate ? (
               <SiteLink
                 href={donate.href}
-                className="mr-2 hidden bg-cki-gold px-4 py-2 font-archivo-cond text-sm font-bold uppercase hover:bg-cki-gold-light md:inline-block"
+                className="mr-2 hidden bg-cki-gold px-4 py-2 font-archivo-cond text-sm font-bold text-cki-black uppercase hover:bg-cki-gold-light md:inline-block"
               >
                 {donate.label}
               </SiteLink>
             ) : null}
 
+            <ThemeToggle variant="landing" />
             <LanguageSwitcher variant="landing" className="sm:mr-1" />
 
             <IconButton
@@ -357,7 +427,13 @@ export default function LandingPage() {
               </IconButton>
             ) : null}
 
-            <IconButton label={t("Open menu")} title={t("Menu")} onClick={() => setMobileOpen(true)}>
+            {/* Desktop lebar: semua menu sudah tampil, hamburger disembunyikan. */}
+            <IconButton
+              label={t("Open menu")}
+              title={t("Menu")}
+              onClick={() => setMobileOpen(true)}
+              className="xl:hidden"
+            >
               <Menu className="size-7" strokeWidth={2} />
             </IconButton>
           </div>
@@ -365,7 +441,7 @@ export default function LandingPage() {
 
         {/* ── Search / filter tray ────────────────────────────── */}
         {searchOpen || filterOpen ? (
-          <div className="relative bg-cki-ink text-white">
+          <div className="relative bg-cki-panel text-white">
             <div className={cn(CONTAINER, "py-10 md:py-14")}>
               {filterOpen ? (
                 <>
@@ -434,13 +510,13 @@ export default function LandingPage() {
 
       {/* ── Menu hamburger (layar penuh) ─────────────────────── */}
       {mobileOpen ? (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-cki-ink text-white" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-cki-panel text-white" role="dialog" aria-modal="true">
           <div className={cn(CONTAINER, "flex h-[72px] items-center gap-4 md:h-24")}>
             <Logo siteName={site.name} inverted />
             {donate ? (
               <SiteLink
                 href={donate.href}
-                className="ml-auto bg-cki-gold px-4 py-2 font-archivo-cond text-sm font-bold text-cki-ink uppercase"
+                className="ml-auto bg-cki-gold px-4 py-2 font-archivo-cond text-sm font-bold text-cki-black uppercase"
               >
                 {donate.label}
               </SiteLink>
@@ -454,32 +530,9 @@ export default function LandingPage() {
             </IconButton>
           </div>
           <div className={cn(CONTAINER, "grid gap-10 py-8 md:grid-cols-3")}>
-            <nav aria-label={t("Quick Links")}>
-              <p className="mb-3 font-archivo-cond text-sm font-bold tracking-[0.08em] text-white/60 uppercase">
-                {t("Quick Links")}
-              </p>
-              <ul className="space-y-3">
-                {[...authLinks, ...(settings["nav.quick"] ?? [])].map((item) => (
-                  <li key={item.label}>
-                    <SiteLink
-                      href={item.href}
-                      onClick={closeMenu}
-                      className={
-                        item.button
-                          ? "inline-block border-2 border-cki-gold px-4 py-2 font-archivo-cond text-sm font-bold hover:bg-cki-gold hover:text-cki-ink"
-                          : "text-lg hover:text-cki-gold"
-                      }
-                    >
-                      {item.label}
-                    </SiteLink>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-
             <nav aria-label={t("Main navigation")}>
               <ul className="space-y-3">
-                {[...navPrimary, ...navSecondary].map((item) => (
+                {navItems.map((item) => (
                   <li key={item.label}>
                     <SiteLink href={item.href} onClick={closeMenu} className="text-2xl font-bold hover:text-cki-gold">
                       {item.label}
@@ -502,9 +555,7 @@ export default function LandingPage() {
                   .filter(([, items]) => items.length > 0)
                   .map(([group, items]) => (
                     <div key={group} className="mt-5">
-                      <p className="mb-2 font-archivo-cond text-sm font-bold tracking-[0.08em] text-white/60 uppercase">
-                        {group}
-                      </p>
+                      <p className={FOOTER_LABEL}>{group}</p>
                       <ul className="space-y-2">
                         {items.map((item) => (
                           <li key={item.label}>
@@ -518,39 +569,71 @@ export default function LandingPage() {
                   ))}
               </nav>
             ) : null}
+
+            <nav aria-label={t("Quick Links")}>
+              <p className={FOOTER_LABEL}>{t("Quick Links")}</p>
+              <ul className="space-y-3">
+                {[...authLinks, ...(settings["nav.quick"] ?? [])].map((item) => (
+                  <li key={item.label}>
+                    <SiteLink
+                      href={item.href}
+                      onClick={closeMenu}
+                      className={
+                        item.button
+                          ? "inline-block border-2 border-cki-gold px-4 py-2 font-archivo-cond text-sm font-bold hover:bg-cki-gold hover:text-cki-black"
+                          : "text-lg hover:text-cki-gold"
+                      }
+                    >
+                      {item.label}
+                    </SiteLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
           </div>
         </div>
       ) : null}
 
       <main id="main-content">
         {/* ── Hero ────────────────────────────────────────────── */}
-        <section className={cn(CONTAINER, "pt-12 pb-16 md:pt-24 md:pb-24")}>
-          <p className="font-caslon text-xl italic md:text-2xl">{site.heroIntro}</p>
-          <h1 className="mt-4 mb-10 max-w-[44rem] font-archivo text-[2rem] leading-[1.1] font-bold tracking-[-0.01em] sm:text-[2.375rem] md:mb-12 md:text-[2.75rem]">
-            {site.heroTitleStart}
-            <Link to="/research" className="text-cki-green hover:underline">
-              {site.heroTitleLink}
-            </Link>
-            {site.heroTitleEnd}
-          </h1>
-          <div className="grid max-w-[44rem] gap-6 sm:grid-cols-2 sm:gap-12">
-            {(heroFeatured.length > 0 ? heroFeatured : [null, null]).map((item, i) => (
-              <div key={item?.id ?? `empty-${i}`} className="border-t border-cki-gray/60 pt-4">
-                <p className="font-caslon text-sm">{item ? t(resourceLabel(item)) : null}</p>
-                <h3 className="mt-1.5 text-lg leading-snug font-bold">
-                  {item ? (
-                    <SiteLink href={resourceHref(item)} className="hover:text-cki-green">
-                      {item.title}
-                    </SiteLink>
-                  ) : null}
-                </h3>
-              </div>
-            ))}
+        <section className={cn(CONTAINER, "grid items-center gap-10 pt-10 pb-16 md:pt-20 md:pb-24", site.heroImage && "lg:grid-cols-[1.1fr_1fr] lg:gap-16")}>
+          <div>
+            {showHeroIntro ? <p className="mb-4 font-caslon text-xl italic md:text-2xl">{heroIntro}</p> : null}
+            <h1 className="max-w-[44rem] font-archivo text-[2rem] leading-[1.1] font-bold tracking-[-0.01em] sm:text-[2.375rem] md:text-[2.75rem]">
+              {site.heroTitleStart}
+              <Link to="/research" className="text-cki-green hover:underline">
+                {site.heroTitleLink}
+              </Link>
+              {site.heroTitleEnd}
+            </h1>
+            <div className="mt-8 flex flex-wrap gap-3 md:mt-10">
+              <a href="#initiatives" className={cn(BUTTON, "bg-cki-gold text-cki-black hover:bg-cki-gold-light")}>
+                {t("See Our Programs")}
+                <ArrowRight className="size-4" strokeWidth={2.5} />
+              </a>
+              <Link to="/research" className={BUTTON}>
+                {t("Read Our Research")}
+              </Link>
+            </div>
           </div>
+
+          {site.heroImage ? (
+            <figure className="relative">
+              <img
+                src={site.heroImage}
+                alt={site.heroImageAlt}
+                className="aspect-[4/3] w-full object-cover"
+                fetchPriority="high"
+              />
+              {site.heroImageAlt ? (
+                <figcaption className="mt-2 font-caslon text-sm text-cki-gray italic">{site.heroImageAlt}</figcaption>
+              ) : null}
+            </figure>
+          ) : null}
         </section>
 
         {/* ── What We Do + Topics ─────────────────────────────── */}
-        <section id="topics" className={cn(CONTAINER, "grid gap-8 pb-20 md:grid-cols-[1fr_3fr] md:gap-12")}>
+        <section id="about" className={cn(CONTAINER, "grid scroll-mt-24 gap-8 pb-20 md:grid-cols-[1fr_3fr] md:gap-12")}>
           <h2 className={cn(SECTION_TITLE, "self-start")}>{t("What We Do")}</h2>
           <div>
             <p className={INTRO}>{whatWeDo}</p>
@@ -567,7 +650,7 @@ export default function LandingPage() {
                       className="size-full object-cover"
                     />
                   ) : null}
-                  <span className="absolute top-0 left-0 flex max-w-[calc(100%-12px)] items-center gap-2 bg-white py-2 pr-3 pl-1.5 text-[15px] leading-tight font-bold sm:text-[1.0625rem] md:text-lg">
+                  <span className="absolute top-0 left-0 flex max-w-[calc(100%-12px)] items-center gap-2 bg-background py-2 pr-3 pl-1.5 text-[15px] leading-tight font-bold sm:text-[1.0625rem] md:text-lg">
                     {topic.name}
                     <ArrowRight className="size-4 shrink-0 text-cki-gold transition-transform group-hover:translate-x-0.5" strokeWidth={2.5} />
                   </span>
@@ -575,14 +658,14 @@ export default function LandingPage() {
               ))}
               {linkTopics.length > 0 ? (
                 <div className="flex flex-col bg-cki-gold lg:aspect-[240/220]">
-                  <h3 className="flex items-center gap-2 self-start bg-white py-2 pr-3 pl-1.5 text-[1.0625rem] leading-tight font-bold md:text-lg">
+                  <h3 className="flex items-center gap-2 self-start bg-background py-2 pr-3 pl-1.5 text-[1.0625rem] leading-tight font-bold md:text-lg">
                     {t("Other Topics")}
                     <ArrowRight className="size-4 text-cki-gold" strokeWidth={2.5} />
                   </h3>
                   <ul className="mt-auto space-y-1.5 p-4 pt-5">
                     {linkTopics.map((topic) => (
                       <li key={topic.id}>
-                        <Link to="/research" className="font-archivo-cond text-[13px] font-bold uppercase hover:underline">
+                        <Link to="/research" className="font-archivo-cond text-[13px] font-bold text-cki-black uppercase hover:underline">
                           {topic.name}
                         </Link>
                       </li>
@@ -595,69 +678,146 @@ export default function LandingPage() {
         </section>
 
         {/* ── Projects ────────────────────────────────────────── */}
-        <section id="initiatives" className={cn(CONTAINER, "pb-20")}>
+        <section id="initiatives" className={cn(CONTAINER, "scroll-mt-24 pb-20")}>
           <p className={cn(INTRO, "border-t-[5px] border-cki-ink pt-6")}>{projectsIntro}</p>
-          <ul className="mt-6 grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
-            {(bundle.initiatives ?? []).map((p) => (
-              <li key={p.id} className="flex flex-col">
-                <div className="aspect-[463/330] bg-cki-line">
-                  {p.image ? (
-                    <img
-                      loading="lazy"
-                      src={p.image}
-                      width="463"
-                      height="330"
-                      alt={p.alt}
-                      className="size-full object-cover"
-                    />
-                  ) : null}
-                </div>
-                <h3 className="mt-4 text-2xl leading-tight font-bold">
-                  <Link to={`/initiatives/${p.slug}`} className="hover:text-cki-green">
-                    {p.title}
-                  </Link>
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-cki-ink/85">{p.tagline}</p>
-                {/* Launch Platform hanya untuk URL luar (field URL di Admin →
-                    Content → Initiatives); Visit Project ke halaman detail program. */}
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {isExternal(p.url) ? (
-                    <SiteLink href={p.url} className={cn(BUTTON_SMALL, "bg-cki-gold hover:bg-cki-gold-light")}>
-                      {t("Launch Platform")}
-                    </SiteLink>
-                  ) : null}
-                  <Link to={`/initiatives/${p.slug}`} className={BUTTON_SMALL}>
-                    {t("Visit Project")}
-                  </Link>
-                </div>
-              </li>
-            ))}
+          <ul className="mt-8 grid gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
+            {initiatives.map((p) => {
+              const { body, meta } = splitTagline(p.tagline)
+              return (
+                <li key={p.id} className="flex flex-col">
+                  <div className="aspect-[463/330] bg-cki-line">
+                    {p.image ? (
+                      <img
+                        loading="lazy"
+                        src={p.image}
+                        width="463"
+                        height="330"
+                        alt={p.alt}
+                        className="size-full object-cover"
+                      />
+                    ) : null}
+                  </div>
+                  <h3 className="mt-4 text-2xl leading-tight font-bold">
+                    <Link to={`/initiatives/${p.slug}`} className="hover:text-cki-green">
+                      {p.title}
+                    </Link>
+                  </h3>
+                  <p className="mt-3 text-sm leading-relaxed text-cki-ink/85">{body}</p>
+                  <InitiativeMeta meta={meta} className="mt-4 text-cki-ink/75" />
+                  {/* Tombol selalu rata di dasar kartu. Launch Platform hanya
+                      untuk URL luar (Admin → Content → Initiatives). */}
+                  <div className="mt-auto flex flex-wrap gap-2 pt-6">
+                    <Link to={`/initiatives/${p.slug}`} className={BUTTON}>
+                      {t("Visit Project")}
+                      <ArrowRight className="size-4" strokeWidth={2.5} />
+                    </Link>
+                    {isExternal(p.url) ? (
+                      <SiteLink href={p.url} className={cn(BUTTON, "bg-cki-gold text-cki-black hover:bg-cki-gold-light")}>
+                        {t("Launch Platform")}
+                      </SiteLink>
+                    ) : null}
+                  </div>
+                </li>
+              )
+            })}
           </ul>
         </section>
 
-        {/* ── Global Reach ────────────────────────────────────── */}
-        <section id="regions" className={cn(CONTAINER, "pb-20")}>
-          <h2 className={SECTION_TITLE}>{globalReach.title}</h2>
-          <p className={cn(INTRO, "mt-5")}>{globalReach.intro}</p>
+        {/* ── Partners strip ──────────────────────────────────── */}
+        {partners.length > 0 ? (
+          <section aria-labelledby="partners-title" className={cn(CONTAINER, "pb-20")}>
+            <div className="flex flex-col gap-6 border-y border-cki-line py-8 md:flex-row md:items-center md:gap-12">
+              <h2 id="partners-title" className="shrink-0 font-archivo-cond text-sm font-bold tracking-[0.1em] text-cki-gray uppercase">
+                {t("Partners & Supporters")}
+              </h2>
+              <ul className="flex flex-wrap items-center gap-x-10 gap-y-5">
+                {partners.map((partner) => {
+                  const mark = partner.logo ? (
+                    <img src={partner.logo} alt={partner.label} className="h-10 w-auto max-w-40 object-contain grayscale transition hover:grayscale-0 dark:invert" />
+                  ) : (
+                    <span className="font-archivo text-lg font-bold text-cki-ink/70 transition-colors hover:text-cki-ink">
+                      {partner.label}
+                    </span>
+                  )
+                  return (
+                    <li key={partner.label}>
+                      {partner.href ? (
+                        <SiteLink href={partner.href} className="block">
+                          {mark}
+                        </SiteLink>
+                      ) : (
+                        mark
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          </section>
+        ) : null}
+
+        {/* ── Area of Operation ───────────────────────────────── */}
+        <section id="regions" className={cn(CONTAINER, "grid scroll-mt-24 items-center gap-8 pb-16 md:grid-cols-[1fr_1.6fr] md:gap-12")}>
+          <div>
+            <h2 className={SECTION_TITLE}>{globalReach.title}</h2>
+            <div className="mt-5 space-y-4 text-lg leading-relaxed font-light">
+              {(globalReach.intro ?? "")
+                .split(/\n\s*\n/)
+                .filter(Boolean)
+                .map((para) => (
+                  <p key={para}>{para}</p>
+                ))}
+            </div>
+          </div>
           {globalReach.mapImage ? (
-            <img src={globalReach.mapImage} alt={globalReach.mapAlt} className="mt-8 w-full" />
+            <div className="relative">
+              <img src={globalReach.mapImage} alt={globalReach.mapAlt} className="w-full" />
+              {isJavaMap
+                ? JAVA_MAP_MARKERS.map((m) => {
+                    const programs = programsIn(m.region)
+                    const href = programs[0] ? `/initiatives/${programs[0].slug}` : "#initiatives"
+                    const label = programs.length
+                      ? `${m.region}: ${programs.map((p) => p.title).join(", ")}`
+                      : m.region
+                    return (
+                      <SiteLink
+                        key={m.region}
+                        href={href}
+                        className="group absolute size-9 -translate-x-1/2 -translate-y-1/2 rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-cki-green"
+                        style={{ left: `${(m.x / JAVA_MAP_SIZE.w) * 100}%`, top: `${(m.y / JAVA_MAP_SIZE.h) * 100}%` }}
+                        aria-label={label}
+                      >
+                        <span className="absolute inset-1.5 rounded-full ring-2 ring-cki-gold/0 transition group-hover:ring-cki-gold group-hover:ring-offset-2" />
+                        <span className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 bg-cki-panel px-2 py-1 text-xs font-bold whitespace-nowrap text-white group-hover:block group-focus-visible:block">
+                          {label}
+                        </span>
+                      </SiteLink>
+                    )
+                  })
+                : null}
+            </div>
           ) : null}
         </section>
 
         {/* ── Resources ───────────────────────────────────────── */}
-        <section id="insights" className={cn(CONTAINER, "grid gap-8 pb-20 md:grid-cols-[1fr_3fr] md:gap-12")}>
-          <h2 className={cn(SECTION_TITLE, "self-start")}>{t("Resources")}</h2>
+        <section id="insights" className={cn(CONTAINER, "grid scroll-mt-24 gap-8 pb-20 md:grid-cols-[1fr_3fr] md:gap-12")}>
+          <div className="self-start">
+            <h2 className={SECTION_TITLE}>{t("Resources")}</h2>
+            <Link to="/research" className="mt-4 inline-flex items-center gap-1.5 text-sm font-bold text-cki-green hover:underline">
+              {t("See all publications")}
+              <ArrowRight className="size-4" strokeWidth={2.5} />
+            </Link>
+          </div>
           <ul className="grid gap-8 sm:grid-cols-3">
-            {resources.slice(0, 3).map((item) => (
+            {homeResources.map((item) => (
               <li key={item.id}>
-                <p className="min-h-4 font-archivo-cond text-xs font-bold tracking-[0.08em] text-cki-green uppercase">
-                  {item.topic?.name}
-                </p>
-                <h3 className="mt-2 text-lg leading-snug">
-                  <SiteLink href={resourceHref(item)} className="hover:text-cki-green">
-                    {item.title}
-                  </SiteLink>
-                </h3>
+                <SiteLink href={resourceHref(item)} className="group block">
+                  <ResourceCover item={item} />
+                  <p className="mt-4 min-h-4 font-archivo-cond text-xs font-bold tracking-[0.08em] text-cki-green uppercase">
+                    {item.topic?.name}
+                  </p>
+                  <h3 className="mt-1.5 text-lg leading-snug group-hover:text-cki-green">{item.title}</h3>
+                </SiteLink>
                 <p className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
                   <span className="border border-cki-line px-1.5 py-0.5">{t(resourceLabel(item))}</span>
                   <span className="font-archivo-cond tracking-[0.06em] text-cki-gray uppercase">
@@ -671,21 +831,19 @@ export default function LandingPage() {
       </main>
 
       {/* ── Footer ─────────────────────────────────────────────── */}
-      <footer className="bg-cki-ink text-white">
+      <footer className="bg-cki-panel text-white">
         <div className={cn(CONTAINER, "grid gap-12 py-14 md:grid-cols-2")}>
           <div>
-            <h3 className="text-xl font-bold">{howYouCanHelp.title || t(HOW_YOU_CAN_HELP_FALLBACK.title)}</h3>
+            <h2 className="text-xl font-bold">{howYouCanHelp.title || t(HOW_YOU_CAN_HELP_FALLBACK.title)}</h2>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/85">
               {howYouCanHelp.description || t(HOW_YOU_CAN_HELP_FALLBACK.description)}
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
-              {howYouCanHelp.cta && howYouCanHelp.ctaHref ? (
-                <SiteLink href={howYouCanHelp.ctaHref} className={cn(BUTTON_SMALL, "text-white hover:text-cki-ink")}>
-                  {howYouCanHelp.cta}
-                </SiteLink>
-              ) : null}
+              <SiteLink href={supportHref} className={cn(BUTTON, "border-cki-gold bg-cki-gold text-cki-black hover:bg-cki-gold-light")}>
+                {howYouCanHelp.cta || t("Support Us")}
+              </SiteLink>
               {howYouCanHelp.secondary && howYouCanHelp.secondaryHref ? (
-                <SiteLink href={howYouCanHelp.secondaryHref} className={cn(BUTTON_SMALL, "text-white hover:text-cki-ink")}>
+                <SiteLink href={howYouCanHelp.secondaryHref} className={cn(BUTTON, "text-white hover:text-cki-black")}>
                   {howYouCanHelp.secondary}
                 </SiteLink>
               ) : null}
@@ -693,52 +851,118 @@ export default function LandingPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold">{stayInformed.title}</h2>
-            <form className="mt-4" onSubmit={(e) => e.preventDefault()}>
-              <label htmlFor="landing-email" className="sr-only">
-                {t("Email")}
-              </label>
-              <input
-                type="email"
-                id="landing-email"
-                name="email"
-                maxLength={254}
-                required
-                placeholder={`${t("Email")} *`}
-                className="w-full border border-white/70 bg-white px-3 py-2.5 text-cki-ink outline-none focus:border-cki-gold"
-              />
-              <button
-                type="submit"
-                className="mt-4 cursor-pointer bg-cki-gold px-5 py-2.5 font-archivo-cond text-sm font-bold text-cki-ink hover:bg-cki-gold-light"
-              >
-                {stayInformed.submit}
-              </button>
-            </form>
+            {stayInformed.description ? (
+              <p className="mt-3 text-sm leading-relaxed text-white/85">{stayInformed.description}</p>
+            ) : null}
+            {newsletter === "done" ? (
+              <p role="status" className="mt-4 flex items-start gap-2 border-l-4 border-cki-gold bg-white/5 px-4 py-3 text-sm">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-cki-gold" aria-hidden="true" />
+                {t("Thank you! You're subscribed. Look out for our next update.")}
+              </p>
+            ) : (
+              <form className="mt-4" onSubmit={subscribe}>
+                <label htmlFor="landing-email" className="sr-only">
+                  {t("Email")}
+                </label>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <input
+                    type="email"
+                    id="landing-email"
+                    name="email"
+                    maxLength={254}
+                    required
+                    placeholder={`${t("Email")} *`}
+                    className="min-w-0 flex-1 border border-white/70 bg-white px-3 py-2.5 text-[#1a1919] outline-none focus:border-cki-gold"
+                  />
+                  <button
+                    type="submit"
+                    disabled={newsletter === "sending"}
+                    className="inline-flex cursor-pointer items-center justify-center gap-2 bg-cki-gold px-5 py-2.5 font-archivo-cond text-sm font-bold text-cki-black hover:bg-cki-gold-light disabled:opacity-70"
+                  >
+                    {newsletter === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+                    {stayInformed.submit}
+                  </button>
+                </div>
+                {newsletter === "error" ? (
+                  <p role="alert" className="mt-2 text-sm text-cki-gold-light">
+                    {t("Could not subscribe. Please try again.")}
+                  </p>
+                ) : null}
+              </form>
+            )}
           </div>
         </div>
 
-        <div className="border-t border-white/10">
-          <div className={cn(CONTAINER, "grid gap-10 py-12 md:grid-cols-[auto_1fr_auto] md:gap-16")}>
-            <Logo siteName={site.name} inverted />
-            <div className="flex flex-wrap gap-x-16 gap-y-8">
-              <nav aria-label={t("Footer menu")}>
-                <ul className="space-y-2">
-                  {(footer.main ?? []).map((item) => (
-                    <li key={item.label}>
-                      <SiteLink href={item.href} className="text-sm font-bold hover:text-cki-gold">
-                        {item.label}
+        <div id="contact" className="scroll-mt-24 border-t border-white/10">
+          <div className={cn(CONTAINER, "grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]")}>
+            <div>
+              <Logo siteName={site.name} inverted />
+              {contact.address || contact.email || contact.phone ? (
+                <address className="mt-5 space-y-2 text-sm text-white/85 not-italic">
+                  {contact.address ? (
+                    <p className="flex items-start gap-2 whitespace-pre-line">
+                      <MapPin className="mt-0.5 size-4 shrink-0 text-cki-gold" aria-hidden="true" />
+                      {contact.address}
+                    </p>
+                  ) : null}
+                  {contact.email ? (
+                    <p className="flex items-center gap-2">
+                      <Mail className="size-4 shrink-0 text-cki-gold" aria-hidden="true" />
+                      <a href={`mailto:${contact.email}`} className="hover:text-cki-gold">
+                        {contact.email}
+                      </a>
+                    </p>
+                  ) : null}
+                  {contact.phone ? (
+                    <p className="flex items-center gap-2">
+                      <Phone className="size-4 shrink-0 text-cki-gold" aria-hidden="true" />
+                      <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} className="hover:text-cki-gold">
+                        {contact.phone}
+                      </a>
+                    </p>
+                  ) : null}
+                </address>
+              ) : null}
+              {social.length > 0 ? (
+                <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-sm font-bold">
+                  {social.map((s) => (
+                    <li key={s.label}>
+                      <SiteLink href={s.href} className="hover:text-cki-gold">
+                        {s.label}
                       </SiteLink>
                     </li>
                   ))}
                 </ul>
-              </nav>
-              {footer.ourWork ? (
-                <nav aria-label={t("Our Work")}>
-                  <SiteLink href={footer.ourWork.href} className="text-sm font-bold hover:text-cki-gold">
-                    {footer.ourWork.label}
-                  </SiteLink>
-                  <p className="mt-3 text-sm text-white/50">{t("Regions")}</p>
-                  <ul className="mt-1 space-y-1">
-                    {(footer.regions ?? []).map((item) => (
+              ) : null}
+            </div>
+
+            <nav aria-label={t("Footer menu")}>
+              <p className={FOOTER_LABEL}>{t("Explore")}</p>
+              <ul className="space-y-2">
+                {(footer.main ?? []).map((item) => (
+                  <li key={item.label}>
+                    <SiteLink href={item.href} className="text-sm hover:text-cki-gold">
+                      {item.label}
+                    </SiteLink>
+                  </li>
+                ))}
+                {footer.ourWork ? (
+                  <li>
+                    <SiteLink href={footer.ourWork.href} className="text-sm hover:text-cki-gold">
+                      {footer.ourWork.label}
+                    </SiteLink>
+                  </li>
+                ) : null}
+              </ul>
+            </nav>
+
+            {ourWorkGroups
+              .filter(([, items]) => items.length > 0)
+              .map(([group, items]) => (
+                <nav key={group} aria-label={group}>
+                  <p className={FOOTER_LABEL}>{group}</p>
+                  <ul className="space-y-2">
+                    {items.map((item) => (
                       <li key={item.label}>
                         <SiteLink href={item.href} className="text-sm hover:text-cki-gold">
                           {item.label}
@@ -747,12 +971,14 @@ export default function LandingPage() {
                     ))}
                   </ul>
                 </nav>
-              ) : null}
-            </div>
-            <p className="text-xs text-white/60 md:text-right">
-              &copy; {new Date().getFullYear()} {site.copyright}
-            </p>
+              ))}
           </div>
+        </div>
+
+        <div className="border-t border-white/10">
+          <p className={cn(CONTAINER, "py-6 text-xs text-white/60")}>
+            &copy; {new Date().getFullYear()} {site.copyright}
+          </p>
         </div>
       </footer>
     </div>

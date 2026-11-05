@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { useAuth } from "@/context/auth-context"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
+import ThemeToggle from "@/components/ThemeToggle"
 import { useI18n } from "@/i18n/i18n-context"
 import { Loader2, Eye, EyeOff } from "lucide-react"
 import logocki from "@/assets/ckigroup.svg"
@@ -51,9 +52,12 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col items-center justify-center bg-[#f4f0e4] px-4">
+    <div className="flex min-h-svh flex-col items-center justify-center bg-site-cream px-4">
       <div className="mb-4 flex w-full max-w-sm justify-start">
-        <LanguageSwitcher />
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <LanguageSwitcher />
+        </div>
       </div>
       <Link
         to="/"
@@ -61,10 +65,10 @@ export default function RegisterPage() {
       >
         <img src={logocki} alt="CKI" className="h-16 w-auto" />
         <span className="flex flex-col leading-tight">
-          <span className="text-sm font-bold uppercase tracking-[0.08em] text-[#7c6d2a]">
+          <span className="text-sm font-bold uppercase tracking-[0.08em] text-site-olive">
             Center For Knowledge
           </span>
-          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#8f8e6d]">
+          <span className="text-xs font-semibold uppercase tracking-[0.12em] text-site-khaki">
             Indonesia
           </span>
         </span>

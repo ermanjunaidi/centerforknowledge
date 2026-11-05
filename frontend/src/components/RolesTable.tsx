@@ -157,7 +157,7 @@ export function RolesTable({
                   </TableCell>
                   <TableCell>
                     {canWrite && (
-                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center gap-1 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100">
                         <Button
                           variant="ghost"
                           size="icon-xs"

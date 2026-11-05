@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router"
 import { BookOpen, ChevronLeft, ChevronRight, Loader2, MailPlus, Star, Quote, ExternalLink } from "lucide-react"
 import { ApiError, siteApi } from "@/lib/api"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
+import ThemeToggle from "@/components/ThemeToggle"
 import { useI18n } from "@/i18n/i18n-context"
 import type { Resource } from "@/lib/types"
 
@@ -45,7 +46,7 @@ type SortMode = "relevansi" | "tanggal"
 
 function SidebarHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="text-[15px] leading-tight text-[#d1d1d1]">
+    <h3 className="text-[15px] leading-tight text-serp-active">
       {children}
     </h3>
   )
@@ -145,17 +146,17 @@ export default function ResearchPage() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col bg-white font-sans text-[#202124] antialiased">
+    <div className="flex min-h-svh flex-col bg-serp-bg font-sans text-serp-fg antialiased">
       {/* ── Bar atas ala Scholar ─────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 border-b border-[#ebebeb] bg-white">
+      <header className="sticky top-0 z-40 border-b border-serp-line bg-serp-bg">
         <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6 lg:gap-6 lg:px-8">
           <Link
             to="/"
             className="flex items-center gap-2 shrink-0"
             title={t("Back to home")}
           >
-            <BookOpen className="h-6 w-6 rounded-full bg-[#1a73e8]/10 p-1 text-[#1a73e8]" />
-            <span className="text-xl text-[#5f6368]">{t("Articles")}</span>
+            <BookOpen className="h-6 w-6 rounded-full bg-serp-blue/10 p-1 text-serp-blue" />
+            <span className="text-xl text-serp-muted">{t("Articles")}</span>
           </Link>
           <div className="relative order-last min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1 sm:max-w-xl">
             <input
@@ -166,18 +167,21 @@ export default function ResearchPage() {
                 setPage(1)
               }}
               placeholder={t("Search research articles…")}
-              className="w-full rounded-full border border-[#dfe1e5] bg-white px-5 py-2.5 text-sm shadow-none outline-none transition focus:border-[#1a73e8] focus:ring-1 focus:ring-[#1a73e8]/30"
+              className="w-full rounded-full border border-serp-input bg-serp-bg px-5 py-2.5 text-sm shadow-none outline-none transition focus:border-serp-blue focus:ring-1 focus:ring-serp-blue/30"
             />
           </div>
-          <span className="hidden text-sm text-[#70757a] sm:inline">
+          <span className="hidden text-sm text-serp-meta sm:inline">
             {t("About {count} results", { count: filtered.length })}
           </span>
-          <LanguageSwitcher className="ml-auto" />
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
         </div>
       </header>
 
       {loadError && (
-        <div className="bg-[#fef7e0] px-4 text-center text-xs text-[#7c5b00] sm:px-6 lg:px-8">
+        <div className="bg-serp-notice px-4 text-center text-xs text-serp-notice-fg sm:px-6 lg:px-8">
           {loadError}
         </div>
       )}
@@ -188,7 +192,7 @@ export default function ResearchPage() {
         <aside className="hidden w-56 shrink-0 text-sm md:block">
           <div className="space-y-1.5">
             <SidebarHeading>
-              <span className="text-[#d93025]">{t("Any time")}</span>
+              <span className="text-serp-red">{t("Any time")}</span>
             </SidebarHeading>
             {(
               [
@@ -205,7 +209,7 @@ export default function ResearchPage() {
                     setPage(1)
                   }}
                   className={`cursor-pointer text-left hover:underline ${
-                    dateFilter === value ? "text-[#d93025]" : ""
+                    dateFilter === value ? "text-serp-red" : ""
                   }`}
                 >
                   {label}
@@ -215,7 +219,7 @@ export default function ResearchPage() {
             <SidebarHeading>{t("Custom range…")}</SidebarHeading>
           </div>
 
-          <hr className="my-4 border-[#ebebeb]" />
+          <hr className="my-4 border-serp-line" />
 
           <div className="space-y-1.5">
             <SidebarHeading>
@@ -224,7 +228,7 @@ export default function ResearchPage() {
                 type="button"
                 onClick={() => setSortMode("relevansi")}
                 className={`cursor-pointer hover:underline ${
-                  sortMode === "relevansi" ? "text-[#d93025]" : ""
+                  sortMode === "relevansi" ? "text-serp-red" : ""
                 }`}
               >
                 {t("relevance")}
@@ -236,7 +240,7 @@ export default function ResearchPage() {
                 type="button"
                 onClick={() => setSortMode("tanggal")}
                 className={`cursor-pointer hover:underline ${
-                  sortMode === "tanggal" ? "text-[#d93025]" : ""
+                  sortMode === "tanggal" ? "text-serp-red" : ""
                 }`}
               >
                 {t("date")}
@@ -244,34 +248,34 @@ export default function ResearchPage() {
             </SidebarHeading>
           </div>
 
-          <hr className="my-4 border-[#ebebeb]" />
+          <hr className="my-4 border-serp-line" />
 
           <div className="space-y-1.5">
             <SidebarHeading>
-              <span className="text-[#d93025]">{t("Any type")}</span>
+              <span className="text-serp-red">{t("Any type")}</span>
             </SidebarHeading>
             <SidebarHeading>{t("Review articles")}</SidebarHeading>
           </div>
 
-          <hr className="my-4 border-[#ebebeb]" />
+          <hr className="my-4 border-serp-line" />
 
-          <label className="flex items-center gap-2 text-[#5f6368]">
-            <input type="checkbox" className="h-4 w-4 rounded-sm border-[#dfe1e5]" />
+          <label className="flex items-center gap-2 text-serp-muted">
+            <input type="checkbox" className="h-4 w-4 rounded-sm border-serp-input" />
             {t("include patents")}
           </label>
-          <label className="mt-2 flex items-center gap-2 text-[#5f6368]">
+          <label className="mt-2 flex items-center gap-2 text-serp-muted">
             <input
               type="checkbox"
               checked={includeCitations}
               onChange={(e) => setIncludeCitations(e.target.checked)}
-              className="h-4 w-4 rounded-sm border-[#dfe1e5]"
+              className="h-4 w-4 rounded-sm border-serp-input"
             />
             {t("include citations")}
           </label>
 
           <button
             type="button"
-            className="mt-4 flex cursor-pointer items-center gap-2 text-[#1a73e8] hover:underline"
+            className="mt-4 flex cursor-pointer items-center gap-2 text-serp-blue hover:underline"
           >
             <MailPlus className="h-4 w-4" />
             {t("Create alert")}
@@ -282,13 +286,13 @@ export default function ResearchPage() {
         <main className="min-w-0 flex-1 flex flex-col">
           <div className="flex-1">
             {rows === null ? (
-              <div className="flex items-center justify-center gap-3 py-24 text-[#5f6368]">
+              <div className="flex items-center justify-center gap-3 py-24 text-serp-muted">
                 <Loader2 className="h-5 w-5 animate-spin" />
                 {t("Loading articles…")}
               </div>
             ) : visible.length === 0 ? (
-              <div className="py-24 text-center text-[#5f6368]">
-                <p className="font-medium text-[#202124]">
+              <div className="py-24 text-center text-serp-muted">
+                <p className="font-medium text-serp-fg">
                   {t("Your search did not match any articles.")}
                 </p>
                 <p className="mt-1 text-sm">
@@ -307,25 +311,25 @@ export default function ResearchPage() {
                         <h3 className="text-lg leading-snug">
                           <Link
                             to={`/research/${r.slug}`}
-                            className="text-[#1a0dab] hover:underline xl:text-xl"
+                            className="text-serp-link hover:underline xl:text-xl"
                           >
                             {r.title}
                           </Link>
                         </h3>
                         <p className="mt-0.5 text-[13px] leading-snug">
                           {authors.length > 0 && (
-                            <span className="text-[#006621]">
+                            <span className="text-serp-url">
                               {authors.join(", ")}
                             </span>
                           )}
                           {(authors.length > 0 || r.journal) && (
-                            <span className="text-[#5f6368]">
+                            <span className="text-serp-muted">
                               {authors.length > 0 ? " " : ""}
                               - {r.journal}
                               {r.journal ? "," : ""}
                             </span>
                           )}
-                          <span className="text-[#5f6368]">
+                          <span className="text-serp-muted">
                             {" "}
                             {r.published_date
                               ? new Intl.DateTimeFormat(locale, {
@@ -335,33 +339,33 @@ export default function ResearchPage() {
                               : t("no date")}
                           </span>
                         </p>
-                        <p className="mt-1 text-[13px] leading-snug text-[#4d5156]">
+                        <p className="mt-1 text-[13px] leading-snug text-serp-snippet">
                           {r.summary}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]">
-                          <button type="button" className="flex cursor-pointer items-center gap-1 text-[#1a0dab] hover:underline">
+                          <button type="button" className="flex cursor-pointer items-center gap-1 text-serp-link hover:underline">
                             <Star className="h-3.5 w-3.5" />
                             {t("Save")}
                           </button>
-                          <button type="button" className="flex cursor-pointer items-center gap-1 text-[#1a0dab] hover:underline">
+                          <button type="button" className="flex cursor-pointer items-center gap-1 text-serp-link hover:underline">
                             <Quote className="h-3.5 w-3.5" />
                             {t("Cite")}
                           </button>
                           {r.citations > 0 && (
-                            <span className="text-[#1a0dab]">
+                            <span className="text-serp-link">
                               {t("Cited by {count}", { count: r.citations })}
                             </span>
                           )}
                           <Link
                             to={`/research/${r.slug}`}
-                            className="text-[#1a0dab] hover:underline"
+                            className="text-serp-link hover:underline"
                           >
                             {t("Related articles")}
                           </Link>
                           {r.versions_count > 0 && (
                             <Link
                               to={`/research/${r.slug}`}
-                              className="text-[#1a0dab] hover:underline"
+                              className="text-serp-link hover:underline"
                             >
                               {t("All {count} versions", { count: r.versions_count })}
                             </Link>
@@ -371,7 +375,7 @@ export default function ResearchPage() {
                               href={r.source_url}
                               target="_blank"
                               rel="noreferrer"
-                              className="flex items-center gap-1 text-[#1a0dab] hover:underline"
+                              className="flex items-center gap-1 text-serp-link hover:underline"
                             >
                               {domain && <span>{domain}</span>}
                               <ExternalLink className="h-3 w-3" />
@@ -387,11 +391,11 @@ export default function ResearchPage() {
                             href={r.source_url}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-[#1a0dab] hover:underline"
+                            className="text-serp-link hover:underline"
                           >
-                            [<span className="text-[#4d5156]">PDF</span>] {domain}
+                            [<span className="text-serp-snippet">PDF</span>] {domain}
                           </a>
-                          <p className="mt-1 text-[#1a0dab]">◆ {t("Quick read")}</p>
+                          <p className="mt-1 text-serp-link">◆ {t("Quick read")}</p>
                         </div>
                       )}
                     </li>
@@ -413,7 +417,7 @@ export default function ResearchPage() {
                     type="button"
                     onClick={() => changePage(safePage - 1)}
                     disabled={safePage <= 1}
-                    className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+                    className="flex items-center gap-1 rounded px-3 py-2 text-serp-link hover:bg-serp-hover disabled:cursor-not-allowed disabled:text-serp-disabled disabled:hover:bg-transparent"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     O_O
@@ -427,8 +431,8 @@ export default function ResearchPage() {
                       aria-current={p === safePage ? "page" : undefined}
                       className={`min-w-10 rounded px-3 py-2 text-center ${
                         p === safePage
-                          ? "bg-[#d1d1d1] font-medium text-[#202124]"
-                          : "text-[#1a0dab] underline-offset-2 hover:underline"
+                          ? "bg-serp-active font-medium text-serp-fg"
+                          : "text-serp-link underline-offset-2 hover:underline"
                       }`}
                     >
                       {p}
@@ -438,7 +442,7 @@ export default function ResearchPage() {
                     type="button"
                     onClick={() => changePage(safePage + 1)}
                     disabled={safePage >= pageCount}
-                    className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+                    className="flex items-center gap-1 rounded px-3 py-2 text-serp-link hover:bg-serp-hover disabled:cursor-not-allowed disabled:text-serp-disabled disabled:hover:bg-transparent"
                   >
                     ›»
                     <ChevronRight className="h-4 w-4" />
@@ -452,18 +456,18 @@ export default function ResearchPage() {
           {/* Penelusuran terkait */}
           {visible.length > 0 && (
             <section className="max-w-3xl pt-10">
-              <h2 className="text-xl text-[#202124]">{t("Related searches")}</h2>
+              <h2 className="text-xl text-serp-fg">{t("Related searches")}</h2>
               <div className="mt-4 grid grid-cols-1 gap-x-16 gap-y-2 sm:grid-cols-2">
                 {["health", "climate", "education", "environment", "mangrove", "steam"].map((term) => (
                   <p key={term} className="text-[15px]">
-                    <span className="text-[#202124]">{t("article")} </span>
+                    <span className="text-serp-fg">{t("article")} </span>
                     <button
                       type="button"
                       onClick={() => {
                         setQuery(t(term))
                         setPage(1)
                       }}
-                      className="cursor-pointer font-bold text-[#1a0dab] hover:underline"
+                      className="cursor-pointer font-bold text-serp-link hover:underline"
                     >
                       {t(term)}
                     </button>

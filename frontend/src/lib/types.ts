@@ -150,6 +150,8 @@ export interface HowYouCanHelpCopy {
 export interface StayInformedCopy {
   title: string
   submit: string
+  // Satu kalimat tentang isi newsletter (opsional).
+  description?: string
 }
 
 export interface FooterData {
@@ -160,6 +162,24 @@ export interface FooterData {
   centers: NavLinkItem[]
   offices: NavLinkItem[]
   additional: NavLinkItem[]
+  // Mitra & donor: strip logo di landing + footer. logo kosong = nama teks.
+  partners?: PartnerItem[]
+  // Kontak kantor; field kosong disembunyikan.
+  contact?: ContactInfo
+  // Media sosial, mis. {label: "Instagram", href: "https://…"}.
+  social?: NavLinkItem[]
+}
+
+export interface PartnerItem {
+  label: string
+  href?: string
+  logo?: string
+}
+
+export interface ContactInfo {
+  address?: string
+  email?: string
+  phone?: string
 }
 
 export interface SiteSettings {

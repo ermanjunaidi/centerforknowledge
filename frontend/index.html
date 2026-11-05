@@ -9,6 +9,14 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=5" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Apply the saved/OS theme before first paint (see src/theme/ThemeProvider.tsx). -->
+    <script>
+      try {
+        var t = localStorage.getItem("theme")
+        if (t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches))
+          document.documentElement.classList.add("dark")
+      } catch (e) {}
+    </script>
     <title>CKI - Center For Knowledge Indonesia</title>
   </head>
   <body>

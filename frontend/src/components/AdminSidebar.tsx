@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { useState } from "react"
 import ChangePasswordModal from "./ChangePasswordModal"
 import LanguageSwitcher from "./LanguageSwitcher"
+import ThemeToggle from "./ThemeToggle"
 import { useI18n } from "@/i18n/i18n-context"
 
 interface NavItem {
@@ -122,7 +123,10 @@ export default function AdminSidebar() {
         {!collapsed && (
           <div className="flex items-center justify-between px-3">
             <span className="text-xs text-muted-foreground">{t("Language")}</span>
-            <LanguageSwitcher />
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <LanguageSwitcher />
+            </div>
           </div>
         )}
 

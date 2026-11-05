@@ -33,7 +33,7 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(1)}
           disabled={currentPage <= 1}
-          className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+          className="flex items-center gap-1 rounded px-3 py-2 text-serp-link hover:bg-serp-hover disabled:cursor-not-allowed disabled:text-serp-disabled disabled:hover:bg-transparent"
         >
           <span className="sr-only">{t("First page")}</span>
           ≪
@@ -43,7 +43,7 @@ export function Pagination({
         type="button"
         onClick={() => onPageChange(currentPage - 1)}
         disabled={currentPage <= 1}
-        className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+        className="flex items-center gap-1 rounded px-3 py-2 text-serp-link hover:bg-serp-hover disabled:cursor-not-allowed disabled:text-serp-disabled disabled:hover:bg-transparent"
       >
         <ChevronLeft className="h-4 w-4" />
         <span className="sr-only">{t("Previous page")}</span>
@@ -56,8 +56,8 @@ export function Pagination({
           aria-current={p === currentPage ? "page" : undefined}
           className={`min-w-10 rounded px-3 py-2 text-center ${
             p === currentPage
-              ? "bg-[#d1d1d1] font-medium text-[#202124]"
-              : "text-[#1a0dab] underline-offset-2 hover:underline"
+              ? "bg-serp-active font-medium text-serp-fg"
+              : "text-serp-link underline-offset-2 hover:underline"
           }`}
         >
           {p}
@@ -67,7 +67,7 @@ export function Pagination({
         type="button"
         onClick={() => onPageChange(currentPage + 1)}
         disabled={currentPage >= totalPages}
-        className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+        className="flex items-center gap-1 rounded px-3 py-2 text-serp-link hover:bg-serp-hover disabled:cursor-not-allowed disabled:text-serp-disabled disabled:hover:bg-transparent"
       >
         <ChevronRight className="h-4 w-4" />
         <span className="sr-only">{t("Next page")}</span>
@@ -77,7 +77,7 @@ export function Pagination({
           type="button"
           onClick={() => onPageChange(totalPages)}
           disabled={currentPage >= totalPages}
-          className="flex items-center gap-1 rounded px-3 py-2 text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+          className="flex items-center gap-1 rounded px-3 py-2 text-serp-link hover:bg-serp-hover disabled:cursor-not-allowed disabled:text-serp-disabled disabled:hover:bg-transparent"
         >
           <span className="sr-only">{t("Last page")}</span>
           ≫
@@ -109,7 +109,7 @@ export function PaginationInfo({
   const endItem = Math.min(currentPage * itemsPerPage, totalItems)
 
   return (
-    <p className={`text-sm text-[#70757a] ${className ?? ""}`}>
+    <p className={`text-sm text-serp-meta ${className ?? ""}`}>
       {t("Showing {start} - {end} of {total} items", { start: startItem, end: endItem, total: totalItems })}
     </p>
   )
@@ -188,7 +188,7 @@ export function PaginationAdvanced({
             type="button"
             onClick={() => onPageChange(safePage - 1, pageSize)}
             disabled={safePage <= 1}
-            className="flex items-center gap-1 rounded px-2 py-1 text-sm text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+            className="flex items-center gap-1 rounded px-2 py-1 text-sm text-serp-link hover:bg-serp-hover disabled:cursor-not-allowed disabled:text-serp-disabled disabled:hover:bg-transparent"
           >
             ←
           </button>
@@ -220,8 +220,8 @@ export function PaginationAdvanced({
                   aria-current={p === safePage ? "page" : undefined}
                   className={`min-w-[32px] rounded px-2 py-1 text-sm text-center ${
                     p === safePage
-                      ? "bg-[#d1d1d1] font-medium text-[#202124]"
-                      : "text-[#1a0dab] hover:bg-[#f1f3f4]"
+                      ? "bg-serp-active font-medium text-serp-fg"
+                      : "text-serp-link hover:bg-serp-hover"
                   }`}
                 >
                   {p}
@@ -232,7 +232,7 @@ export function PaginationAdvanced({
             type="button"
             onClick={() => onPageChange(safePage + 1, pageSize)}
             disabled={safePage >= totalPages}
-            className="flex items-center gap-1 rounded px-2 py-1 text-sm text-[#1a0dab] hover:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:text-[#c1c1c1] disabled:hover:bg-transparent"
+            className="flex items-center gap-1 rounded px-2 py-1 text-sm text-serp-link hover:bg-serp-hover disabled:cursor-not-allowed disabled:text-serp-disabled disabled:hover:bg-transparent"
           >
             →
           </button>

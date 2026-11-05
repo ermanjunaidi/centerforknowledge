@@ -229,6 +229,12 @@ export const siteApi = {
   // lang "en" (default) = base content; other languages overlay translations.
   get: (lang: string = "en") =>
     apiRequest<SiteBundle>(lang === "en" ? "/api/site" : `/api/site?lang=${encodeURIComponent(lang)}`),
+  // Form "Stay Informed" di footer landing.
+  subscribe: (email: string, lang: string) =>
+    apiRequest<{ ok: boolean }>("/api/newsletter", {
+      method: "POST",
+      body: JSON.stringify({ email, lang }),
+    }),
 }
 
 // ─── Site settings (admin editor for site_settings JSON documents) ──────────

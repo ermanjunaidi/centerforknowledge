@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router"
 import { ArrowLeft, BookOpen, ExternalLink, FileText, Loader2, Quote, Star } from "lucide-react"
 import { ApiError, siteApi } from "@/lib/api"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
+import ThemeToggle from "@/components/ThemeToggle"
 import { useI18n } from "@/i18n/i18n-context"
 import type { Resource } from "@/lib/types"
 
@@ -64,7 +65,7 @@ export default function ResearchArticlePage() {
   const back = (
     <Link
       to="/research"
-      className="inline-flex items-center gap-1.5 text-sm text-[#1a0dab] hover:underline"
+      className="inline-flex items-center gap-1.5 text-sm text-serp-link hover:underline"
     >
       <ArrowLeft className="h-4 w-4" />
       {t("Back to search results")}
@@ -72,23 +73,26 @@ export default function ResearchArticlePage() {
   )
 
   return (
-    <div className="flex min-h-svh flex-col bg-white font-sans text-[#202124] antialiased">
-      <header className="sticky top-0 z-40 border-b border-[#ebebeb] bg-white">
+    <div className="flex min-h-svh flex-col bg-serp-bg font-sans text-serp-fg antialiased">
+      <header className="sticky top-0 z-40 border-b border-serp-line bg-serp-bg">
         <div className="flex items-center gap-3 px-4 py-4 sm:px-6 lg:px-8">
           <Link
             to="/"
             className="flex items-center gap-2 shrink-0"
             title={t("Back to home")}
           >
-            <BookOpen className="h-6 w-6 rounded-full bg-[#1a73e8]/10 p-1 text-[#1a73e8]" />
-            <span className="text-xl text-[#5f6368]">{t("Articles")}</span>
+            <BookOpen className="h-6 w-6 rounded-full bg-serp-blue/10 p-1 text-serp-blue" />
+            <span className="text-xl text-serp-muted">{t("Articles")}</span>
           </Link>
-          <LanguageSwitcher className="ml-auto" />
+          <div className="ml-auto flex items-center gap-2">
+            <ThemeToggle />
+            <LanguageSwitcher />
+          </div>
         </div>
       </header>
 
       {error && (
-        <div className="bg-[#fef7e0] px-4 text-center text-xs text-[#7c5b00] sm:px-6 lg:px-8">
+        <div className="bg-serp-notice px-4 text-center text-xs text-serp-notice-fg sm:px-6 lg:px-8">
           {error}
         </div>
       )}
@@ -97,35 +101,35 @@ export default function ResearchArticlePage() {
         {back}
 
         {resource === undefined ? (
-          <div className="flex items-center justify-center gap-3 py-24 text-[#5f6368]">
+          <div className="flex items-center justify-center gap-3 py-24 text-serp-muted">
             <Loader2 className="h-5 w-5 animate-spin" />
             {t("Loading article…")}
           </div>
         ) : resource === null ? (
-          <div className="py-24 text-center text-[#5f6368]">
-            <p className="font-medium text-[#202124]">{t("Article not found.")}</p>
+          <div className="py-24 text-center text-serp-muted">
+            <p className="font-medium text-serp-fg">{t("Article not found.")}</p>
             <p className="mt-1 text-sm">
               {t("The article may have been removed or its address changed.")}
             </p>
           </div>
         ) : (
           <article className="pt-6">
-            <h1 className="text-2xl leading-snug text-[#1a0dab] xl:text-3xl">
+            <h1 className="text-2xl leading-snug text-serp-link xl:text-3xl">
               {resource.title}
             </h1>
 
             <div className="mt-2 text-[15px] leading-snug">
-              <span className="text-[#006621]">
+              <span className="text-serp-url">
                 {authorsOf(resource).join(", ") || t("Unknown author")}
               </span>
               {resource.journal && (
-                <span className="text-[#5f6368]">
+                <span className="text-serp-muted">
                   {" "}
                   - {resource.journal}
                 </span>
               )}
               {resource.published_date && (
-                <span className="text-[#5f6368]">
+                <span className="text-serp-muted">
                   ,{" "}
                   {new Intl.DateTimeFormat(locale, {
                     year: "numeric",
@@ -138,33 +142,33 @@ export default function ResearchArticlePage() {
             {/* Statematik ala scholar: sitasi, versi, kutip, simpan */}
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
               {resource.citations > 0 && (
-                <span className="text-[#1a0dab]">
+                <span className="text-serp-link">
                   {t("Cited by {count}", { count: resource.citations })}
                 </span>
               )}
               {resource.versions_count > 0 && (
-                <span className="text-[#1a0dab]">
+                <span className="text-serp-link">
                   {t("All {count} versions", { count: resource.versions_count })}
                 </span>
               )}
-              <button type="button" className="flex cursor-pointer items-center gap-1 text-[#1a0dab] hover:underline">
+              <button type="button" className="flex cursor-pointer items-center gap-1 text-serp-link hover:underline">
                 <Star className="h-3.5 w-3.5" />
                 {t("Save")}
               </button>
-              <button type="button" className="flex cursor-pointer items-center gap-1 text-[#1a0dab] hover:underline">
+              <button type="button" className="flex cursor-pointer items-center gap-1 text-serp-link hover:underline">
                 <Quote className="h-3.5 w-3.5" />
                 {t("Cite")}
               </button>
             </div>
 
-            <hr className="my-6 border-[#ebebeb]" />
+            <hr className="my-6 border-serp-line" />
 
             {/* Akses artikel asli */}
             {(doiLink(resource) || resource.source_url) && (
               <div className="space-y-2 text-sm">
-                <h2 className="font-medium text-[#202124]">{t("Access the article")}</h2>
+                <h2 className="font-medium text-serp-fg">{t("Access the article")}</h2>
                 {doiLink(resource) && (
-                  <p className="text-[#1a0dab]">
+                  <p className="text-serp-link">
                     <a
                       href={doiLink(resource)}
                       target="_blank"
@@ -177,7 +181,7 @@ export default function ResearchArticlePage() {
                   </p>
                 )}
                 {resource.source_url && (
-                  <p className="text-[#1a0dab]">
+                  <p className="text-serp-link">
                     <a
                       href={resource.source_url}
                       target="_blank"
@@ -195,10 +199,10 @@ export default function ResearchArticlePage() {
 
             {resource.summary && (
               <>
-                <hr className="my-6 border-[#ebebeb]" />
+                <hr className="my-6 border-serp-line" />
                 <section className="space-y-2">
-                  <h2 className="font-medium text-[#202124]">{t("Abstract")}</h2>
-                  <p className="text-[15px] leading-relaxed text-[#4d5156]">
+                  <h2 className="font-medium text-serp-fg">{t("Abstract")}</h2>
+                  <p className="text-[15px] leading-relaxed text-serp-snippet">
                     {resource.summary}
                   </p>
                 </section>
@@ -206,7 +210,7 @@ export default function ResearchArticlePage() {
             )}
 
             {resource.topic && (
-              <p className="mt-8 inline-block rounded-full bg-[#1a73e8]/10 px-3 py-1 text-xs font-medium text-[#1a73e8]">
+              <p className="mt-8 inline-block rounded-full bg-serp-blue/10 px-3 py-1 text-xs font-medium text-serp-blue">
                 {resource.topic.name}
               </p>
             )}
