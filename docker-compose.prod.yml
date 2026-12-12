@@ -22,8 +22,8 @@
 # Okt 2026: FE production kembali ke static build + nginx (Vite dev server
 # tidak aman untuk publik). Lihat komentar service `frontend` di bawah.
 #
-# Placeholder `ckigroup`, `ckigroup.org`, `ckigroup.org`,
-# dan `api.ckigroup.org` di-substitute oleh create_new_project di
+# Placeholder `ckigroup`, `centerforknowledge.id`, `centerforknowledge.id`,
+# dan `api.centerforknowledge.id` di-substitute oleh create_new_project di
 # lib/runsh-docker.sh via sed setelah templating.
 # Pattern __NAME__ dipilih (bukan ${NAME}) untuk hindari clash dengan
 # docker-compose native interpolation ${VAR}.
@@ -35,19 +35,44 @@
 # ──────────────────────────────────────────────────────────────────────────────
 
 services:
+  frontend-build:
+    # FE production = static build sekali jalan (BUKAN dev server / --watch).
+    #   • Build ke /tmp/dist dulu, baru disalin ke volume `fe_dist` → nginx
+    #     tetap menyajikan versi lama selama build (tidak ada 404 sesaat).
+    #   • node_modules container di named volume `fe_node_modules` (esbuild
+    #     binary alpine/musl beda dengan host glibc).
+    #   • restart "no" → container selesai (Exited 0) dan tidak memakai RAM.
+    #   • Mode build = production → VITE_API_URL dibaca dari
+    #     frontend/.env.production (kosong = /api relatif lewat nginx).
+    image: node:22-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+      - fe_node_modules:/app/node_modules
+      - fe_dist:/app/dist
+    command: sh -c "npm install --legacy-peer-deps && npx vite build --outDir /tmp/dist && find /app/dist -mindepth 1 -delete && cp -a /tmp/dist/. /app/dist/"
+    environment:
+      - VITE_BASE_DOMAIN=${BASE_DOMAIN:-}
+    restart: "no"
+    networks:
+      - default
+
   frontend:
-    # Static build + nginx (bukan Vite dev server: dev server tidak dirancang
-    # untuk internet publik — riwayat CVE baca-file, source code terekspos).
-    #   • Build di host dulu: `cd frontend && npm run build` → frontend/dist/
-    #   • nginx.conf: SPA fallback, cache /assets/, proxy /api → backend,
-    #     security headers.
-    #   • Tidak ada host port mapping: hanya dijangkau lewat Traefik.
+    # Nginx serve hasil build dari volume `fe_dist` (read-only) + proxy /api
+    # dan /uploads ke backend. nginx.conf di-mount sebagai template —
+    # entrypoint nginx:alpine menjalankan envsubst untuk ${BACKEND_PORT}
+    # (hanya var yang terdefinisi; $host, $uri dll tidak tersentuh).
     image: nginx:alpine
     volumes:
-      - ./frontend/dist:/usr/share/nginx/html:ro
-      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - fe_dist:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+    environment:
+      - BACKEND_PORT=${APP_PORT:-8080}
     depends_on:
-      - backend
+      frontend-build:
+        condition: service_completed_successfully
+    ports:
+      - "${VITE_PORT:-5173}:80"
     restart: unless-stopped
     networks:
       - default
@@ -57,7 +82,7 @@ services:
       # FE hostname: resolved by create_new_project based on DOMAIN_MODE
       #   ROOT:      Host(`DOMAIN`)
       #   SUBDOMAIN: Host(`APP.DOMAIN`)
-      - "traefik.http.routers.ckigroup-fe.rule=Host(`ckigroup.org`)"
+      - "traefik.http.routers.ckigroup-fe.rule=Host(`centerforknowledge.id`)"
       - "traefik.http.routers.ckigroup-fe.entrypoints=web"
       - "traefik.http.services.ckigroup-fe.loadbalancer.server.port=80"
   backend:
@@ -85,14 +110,19 @@ services:
       - APP_ENV=production
     restart: unless-stopped
     networks:
-      - default
-      - traefik-public
+      default:
+        # Alias unik untuk nginx: nama service "backend" juga dipakai app lain
+        # di traefik-public, sehingga DNS "backend" bisa resolve ke backend
+        # project lain (502). Alias di network privat ini hanya milik ckigroup.
+        aliases:
+          - ckigroup-api
+      traefik-public: {}
     labels:
       - "traefik.enable=true"
       # API hostname: resolved by create_new_project based on DOMAIN_MODE
       #   ROOT:      Host(`api.DOMAIN`)
       #   SUBDOMAIN: Host(`api.APP.DOMAIN`)
-      - "traefik.http.routers.ckigroup-be.rule=Host(`api.ckigroup.org`)"
+      - "traefik.http.routers.ckigroup-be.rule=Host(`api.centerforknowledge.id`)"
       - "traefik.http.routers.ckigroup-be.entrypoints=web"
       # BE container di-bind ke ${APP_PORT} dari .env via env_file backend/.env.production
       # (lihat env.go AppPort + main.go's `:${env.AppPort}` listen addr).
@@ -134,6 +164,8 @@ services:
 #                        (user-defined external network, BUKAN default bridge)
 # ──────────────────────────────────────────────────────────────────────────────
 volumes:
+  fe_dist:
+  fe_node_modules:
   # Named volume untuk data Postgres production (service `db`).
   pgdata:
 
