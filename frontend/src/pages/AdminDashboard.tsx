@@ -119,6 +119,12 @@ export default function AdminDashboard() {
         : null,
       icon: Layers,
     },
+    {
+      title: t("Visit Count"),
+      value: summary ? String(summary.visits.total) : "—",
+      sub: summary ? t("{count} in the last 24 hours", { count: summary.visits.today }) : null,
+      icon: Users,
+    },
   ]
 
   if (!canView) {

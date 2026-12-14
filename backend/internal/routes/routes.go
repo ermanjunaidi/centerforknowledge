@@ -35,6 +35,7 @@ func SetupRoutes(
 	siteHandler *handlers.SiteHandler,
 	mediaHandler *handlers.MediaHandler,
 	newsletterHandler *handlers.NewsletterHandler,
+	visitHandler *handlers.VisitHandler,
 	jwtSecret string,
 ) {
 	api := app.Group("/api")
@@ -44,6 +45,8 @@ func SetupRoutes(
 	api.Get("/site", siteHandler.Site)
 	// Public newsletter sign-up (footer "Stay Informed" form).
 	api.Post("/newsletter", middleware.RateLimit(5, time.Hour), newsletterHandler.Subscribe)
+	// Anonymous page-view counter (no PII stored).
+	api.Post("/visit", middleware.RateLimit(60, time.Hour), visitHandler.Record)
 
 	resolver := func() string { return jwtSecret }
 

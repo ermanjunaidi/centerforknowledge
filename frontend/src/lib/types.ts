@@ -236,6 +236,7 @@ export interface DashboardSummary {
     by_type: Partial<Record<ResourceType, number>>
   }
   regions: { total: number }
+  visits: { total: number; today: number }
   recent_users: User[]
   recent_resources: Resource[]
   recent_activity: DashboardActivityItem[]

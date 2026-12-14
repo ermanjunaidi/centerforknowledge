@@ -8,7 +8,7 @@ import { splitTagline, taglineLocations } from "@/lib/initiativeMeta"
 import LanguageSwitcher from "@/components/LanguageSwitcher"
 import ThemeToggle from "@/components/ThemeToggle"
 import { useI18n } from "@/i18n/i18n-context"
-import { ApiError, siteApi } from "@/lib/api"
+import { ApiError, siteApi, visitApi } from "@/lib/api"
 import type { NavLinkItem, Resource, ResourceType, SiteBundle } from "@/lib/types"
 import { cn } from "@/lib/utils"
 import { GEAR_PATH } from "./landingIcons"
@@ -228,6 +228,11 @@ export default function LandingPage() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
   const [bundle, setBundle] = useState<SiteBundle | null>(null)
+
+  // Record an anonymous page view (no PII) once per mount.
+  useEffect(() => {
+    void visitApi.record()
+  }, [])
   const [error, setError] = useState<string | null>(null)
   const [newsletter, setNewsletter] = useState<NewsletterState>("idle")
   const bundleRef = useRef<SiteBundle | null>(null)

@@ -99,6 +99,7 @@ func main() {
 		&models.Region{},
 		&models.SiteSetting{},
 		&models.NewsletterSubscriber{},
+		&models.Visit{},
 	); err != nil {
 		log.Fatalf("Failed to migrate database: %v", err)
 	}
@@ -109,6 +110,7 @@ func main() {
 	permissionRepo := repository.NewPermissionRepository(db)
 	contentRepo := repository.NewContentRepository(db)
 	settingRepo := repository.NewSettingRepository(db)
+	visitRepo := repository.NewVisitRepository(db)
 
 	if err := bootstrapRBAC(permissionRepo, roleRepo); err != nil {
 		log.Fatalf("Failed to bootstrap RBAC: %v", err)
@@ -147,7 +149,8 @@ func main() {
 	userHandler := handlers.NewUserHandler(userService)
 	roleHandler := handlers.NewRoleHandler(roleService, permissionRepo)
 	contentHandler := handlers.NewContentHandler(contentService)
-	dashboardHandler := handlers.NewDashboardHandler(userRepo, roleRepo, permissionRepo, contentRepo)
+	dashboardHandler := handlers.NewDashboardHandler(userRepo, roleRepo, permissionRepo, contentRepo, visitRepo)
+	visitHandler := handlers.NewVisitHandler(visitRepo)
 	siteHandler := handlers.NewSiteHandler(settingRepo, contentRepo)
 	newsletterHandler := handlers.NewNewsletterHandler(db)
 	// Uploaded images live on disk under MEDIA_DIR (default uploads/media —
@@ -218,7 +221,7 @@ func main() {
 		})
 	})
 
-	routes.SetupRoutes(app, authHandler, userHandler, roleHandler, contentHandler, dashboardHandler, siteHandler, mediaHandler, newsletterHandler, env.JWTSecret)
+	routes.SetupRoutes(app, authHandler, userHandler, roleHandler, contentHandler, dashboardHandler, siteHandler, mediaHandler, newsletterHandler, visitHandler, env.JWTSecret)
 
 	addr := fmt.Sprintf(":%s", env.AppPort)
 	log.Printf("[server] Starting on %s (env=%s)", addr, env.AppEnv)

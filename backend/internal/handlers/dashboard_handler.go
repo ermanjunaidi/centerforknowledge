@@ -18,6 +18,7 @@ type DashboardHandler struct {
 	roleRepo       *repository.RoleRepository
 	permissionRepo *repository.PermissionRepository
 	contentRepo    *repository.ContentRepository
+	visitRepo      *repository.VisitRepository
 }
 
 // NewDashboardHandler wires the dependencies.
@@ -26,12 +27,14 @@ func NewDashboardHandler(
 	roleRepo *repository.RoleRepository,
 	permissionRepo *repository.PermissionRepository,
 	contentRepo *repository.ContentRepository,
+	visitRepo *repository.VisitRepository,
 ) *DashboardHandler {
 	return &DashboardHandler{
 		userRepo:       userRepo,
 		roleRepo:       roleRepo,
 		permissionRepo: permissionRepo,
 		contentRepo:    contentRepo,
+		visitRepo:      visitRepo,
 	}
 }
 
@@ -52,6 +55,7 @@ type DashboardSummary struct {
 	Initiatives      map[string]int64 `json:"initiatives"`
 	Resources        map[string]any  `json:"resources"`
 	Regions          map[string]int64 `json:"regions"`
+	Visits           map[string]int64 `json:"visits"`
 	RecentUsers      []models.User    `json:"recent_users"`
 	RecentResources  []models.Resource `json:"recent_resources"`
 	RecentActivity   []ActivityItem   `json:"recent_activity"`
@@ -100,6 +104,14 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
+	totalVisits, err := h.visitRepo.CountAll()
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
+	visitsToday, err := h.visitRepo.CountSince(time.Now().Add(-24 * time.Hour))
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	recentUsers, err := h.userRepo.RecentUsers(5)
 	if err != nil {
@@ -127,6 +139,7 @@ func (h *DashboardHandler) Summary(c *fiber.Ctx) error {
 			"by_type":  byType,
 		},
 		Regions:         map[string]int64{"total": totalRegions},
+		Visits:          map[string]int64{"total": totalVisits, "today": visitsToday},
 		RecentUsers:     recentUsers,
 		RecentResources: recentResources,
 		RecentActivity:  buildActivityFeed(recentUsers, recentResources),

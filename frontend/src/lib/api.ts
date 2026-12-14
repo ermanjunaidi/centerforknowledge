@@ -355,3 +355,13 @@ export interface ListPermissionsResponse {
 export const permissionsApi = {
   list: () => apiRequest<ListPermissionsResponse>("/api/permissions"),
 }
+
+// ─── Anonymous visit counter (privacy-respecting: no PII stored) ────────────
+export const visitApi = {
+  record: () =>
+    fetch(`${import.meta.env.VITE_API_URL ?? ""}/api/visit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path: window.location.pathname }),
+    }).catch(() => undefined),
+}
