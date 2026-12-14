@@ -622,7 +622,7 @@ export default function LandingPage() {
               <img
                 src={site.heroImage}
                 alt={site.heroImageAlt}
-                className="aspect-[4/3] w-full object-cover"
+                className="aspect-[4/3] w-full object-contain"
                 fetchPriority="high"
               />
               {site.heroImageAlt ? (

@@ -334,9 +334,9 @@ func bootstrapContent(db *gorm.DB) error {
 	// Seed order matters: topics must exist before resolveTopicSlug is used
 	// to link initiatives and resources.
 	topics := []models.Topic{
-		{Name: "Kesehatan Publik", Slug: "kesehatan-publik", Color: "#cde3c4", Image: "/api/media/topic-kesehatan.jpg", Alt: "Children biking in line on streets of Calle Colombia.", Display: "tile", SortOrder: 1},
-		{Name: "Climate", Slug: "climate", Color: "#fbe8be", Image: "/api/media/topic-climate.jpg", Alt: "climate-flooding-city-bike", Display: "tile", SortOrder: 2},
-		{Name: "Ruang Publik", Slug: "ruang-publik", Color: "#cde3c4", Image: "/api/media/topic-ruang-publik.jpg", Alt: "Cycle rickshaw walking in Keoladeo Ghana National Park in Bharatpur, India", Display: "tile", SortOrder: 3},
+		{Name: "Kesehatan Publik", Slug: "kesehatan-publik", Color: "#cde3c4", Image: "", Alt: "Children biking in line on streets of Calle Colombia.", Display: "tile", SortOrder: 1},
+		{Name: "Climate", Slug: "climate", Color: "#fbe8be", Image: "", Alt: "climate-flooding-city-bike", Display: "tile", SortOrder: 2},
+		{Name: "Ruang Publik", Slug: "ruang-publik", Color: "#cde3c4", Image: "", Alt: "Cycle rickshaw walking in Keoladeo Ghana National Park in Bharatpur, India", Display: "tile", SortOrder: 3},
 		{Name: "Business", Slug: "business", Display: "link", SortOrder: 4},
 		{Name: "Economics", Slug: "economics", Display: "link", SortOrder: 5},
 		{Name: "Finance", Slug: "finance", Display: "link", SortOrder: 6},

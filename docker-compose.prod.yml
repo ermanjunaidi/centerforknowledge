@@ -82,9 +82,10 @@ services:
       # FE hostname: resolved by create_new_project based on DOMAIN_MODE
       #   ROOT:      Host(`DOMAIN`)
       #   SUBDOMAIN: Host(`APP.DOMAIN`)
-      - "traefik.http.routers.ckigroup-fe.rule=Host(`centerforknowledge.id`)"
-      - "traefik.http.routers.ckigroup-fe.entrypoints=web"
-      - "traefik.http.services.ckigroup-fe.loadbalancer.server.port=80"
+      - "traefik.http.routers.centerforknowledge-fe.rule=Host(`centerforknowledge.id`)"
+      - "traefik.http.routers.centerforknowledge-fe.entrypoints=web"
+      - "traefik.http.services.centerforknowledge-fe.loadbalancer.server.port=80"
+      - "traefik.docker.network=traefik-public"
   backend:
     # Backend tetap di-build INSIDE container via `command:` supaya host TIDAK
     # butuh Go toolchain (cukup Docker + Node.js).
@@ -115,22 +116,23 @@ services:
         # di traefik-public, sehingga DNS "backend" bisa resolve ke backend
         # project lain (502). Alias di network privat ini hanya milik ckigroup.
         aliases:
-          - ckigroup-api
+          - centerforknowledge-api
       traefik-public: {}
     labels:
       - "traefik.enable=true"
       # API hostname: resolved by create_new_project based on DOMAIN_MODE
       #   ROOT:      Host(`api.DOMAIN`)
       #   SUBDOMAIN: Host(`api.APP.DOMAIN`)
-      - "traefik.http.routers.ckigroup-be.rule=Host(`api.centerforknowledge.id`)"
-      - "traefik.http.routers.ckigroup-be.entrypoints=web"
+      - "traefik.http.routers.centerforknowledge-be.rule=Host(`api.centerforknowledge.id`)"
+      - "traefik.http.routers.centerforknowledge-be.entrypoints=web"
       # BE container di-bind ke ${APP_PORT} dari .env via env_file backend/.env.production
       # (lihat env.go AppPort + main.go's `:${env.AppPort}` listen addr).
       # Root .env selalu punya APP_PORT (generate_env_files tulis) — placeholder
       # ini resolves per-app, mis. APP_PORT=8081 → Traefik routes ke 8081 inside
       # container → Go binary yang listen di 8081.
       # Default 8080 hanya fallback kalau APP_PORT unset (legacy / safety net).
-      - "traefik.http.services.ckigroup-be.loadbalancer.server.port=${APP_PORT:-8080}"
+      - "traefik.http.services.centerforknowledge-be.loadbalancer.server.port=${APP_PORT:-8080}"
+      - "traefik.docker.network=traefik-public"
 
   db:
     # PostgreSQL database service for production running inside Docker Compose.
